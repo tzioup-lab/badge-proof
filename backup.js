@@ -2,12 +2,16 @@ import {base64Bytes, sourceID, sourceType, validateFramings} from "./library-sto
 import {writeArchive, readArchive} from "./archive.js";
 
 const invalid = () => Object.assign(new Error("invalidBackup"), {code: "invalidBackup"});
-export async function makeBackup(library, preferences) {
+export async function makeBackup(library, preferences, expectedIds = []) {
   const response = await library.call("/api/library");
   if (!response.ok) throw invalid();
+  const records = await response.json();
+  const savedIds = new Set(records.map(record => record.id));
+  const placedIds = Object.values(preferences.layouts || {}).flat().filter(Boolean).map(item => item.assetId);
+  if ([...expectedIds, ...placedIds].some(id => !savedIds.has(id))) throw Object.assign(new Error("libraryMissing"), {code:"libraryMissing"});
   const designs = [];
   const entries = [];
-  for (const record of await response.json()) {
+  for (const record of records) {
     const original = await library.call("/api/library/" + record.id + "/source");
     if (!original.ok) throw invalid();
     designs.push({id: record.id, name: record.name, type: record.type,

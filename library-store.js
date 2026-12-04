@@ -54,11 +54,22 @@ export async function openLibrary() {
       }
     } catch {}
   }
-  let database;
-  try {
-    database = await new Promise((resolve, reject) => {
+  let database, connecting;
+  let opened = false;
+  function connect(allowCreate = false) {
+    if (database) return Promise.resolve(database);
+    if (connecting) return connecting;
+    connecting = new Promise((resolve, reject) => {
+      let settled = false;
+      let missing = false;
+      const fail = error => {settled = true; reject(error);};
       const request = indexedDB.open("badge-proof-library", 2);
-      request.onupgradeneeded = () => {
+      request.onupgradeneeded = event => {
+        // A reconnect must never silently replace a deleted library with an
+        // empty one. The existing board may still be the user's only copy.
+        if (opened && !allowCreate && event.oldVersion === 0) {
+          missing = true; request.transaction.abort(); return;
+        }
         const db = request.result;
         if (!db.objectStoreNames.contains("designs")) db.createObjectStore("designs", {keyPath: "id"});
         if (!db.objectStoreNames.contains("sources")) {
@@ -73,16 +84,34 @@ export async function openLibrary() {
           };
         }
       };
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-      request.onblocked = () => reject(problem("storageUnavailable"));
-    });
-  } catch {throw problem("storageUnavailable");}
-  database.onversionchange = () => database.close();
+      request.onsuccess = () => {
+        const db = request.result;
+        if (settled) {db.close(); return;}
+        settled = true; database = db; opened = true;
+        const forget = () => {if (database === db) database = undefined;};
+        db.onclose = forget;
+        db.onversionchange = () => {db.close(); forget();};
+        resolve(db);
+      };
+      request.onerror = () => fail(problem(missing ? "libraryMissing" : "storageUnavailable"));
+      request.onblocked = () => fail(problem("storageUnavailable"));
+    }).finally(() => {connecting = undefined;});
+    return connecting;
+  }
+  await connect();
   const previews = new Map();
-  function transaction(mode, task) {
+  async function transaction(mode, task, allowCreate = false) {
+    let db = await connect(allowCreate);
+    let tx;
+    try {tx = db.transaction(["designs", "sources"], mode);} catch (error) {
+      if (error.name !== "InvalidStateError") throw problem("storageUnavailable");
+      if (database === db) database = undefined;
+      // Only retry transaction creation. A transaction that has begun may
+      // have written data and must never be replayed automatically.
+      db = await connect(allowCreate);
+      try {tx = db.transaction(["designs", "sources"], mode);} catch {throw problem("storageUnavailable");}
+    }
     return new Promise((resolve, reject) => {
-      const tx = database.transaction(["designs", "sources"], mode);
       let result;
       tx.oncomplete = () => resolve(result);
       tx.onabort = tx.onerror = () => reject(problem(tx.error?.name === "QuotaExceededError" ? "storageFull" : "storageUnavailable"));
@@ -108,9 +137,11 @@ export async function openLibrary() {
         const {source, preview, ...info} = record;
         prepared.push({info: {...info, preview: await preview.arrayBuffer()}, bytes: await source.arrayBuffer()});
       }
+      // Importing a reviewed backup is an explicit recovery action and may
+      // recreate storage that the browser removed. Ordinary reads may not.
       await transaction("readwrite", (store, done, sources) => {
         for (const record of prepared) {store.put(record.info); sources.put(record.bytes, record.info.id);}
-      });
+      }, true);
       for (const url of previews.values()) URL.revokeObjectURL(url);
       previews.clear();
     },
@@ -134,7 +165,7 @@ export async function openLibrary() {
             if (!existing) {store.put(record); sources.put(bytes.buffer, id);}
             done(existing || record);
           };
-        });
+        }, true);
         return json(metadata(saved));
       }
       const match = path.match(/^\/api\/library\/([a-f0-9]{64})(?:\/(source|preview))?$/);

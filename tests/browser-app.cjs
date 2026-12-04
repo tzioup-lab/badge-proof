@@ -76,7 +76,15 @@ async function restore(page, file) {
     // an internal error. Cutting the origin's actual socket tests the same
     // unavailable-site behavior without that driver-specific interception.
     const offline = async value => {if (engine === "webkit") networkDown = value; else await context.setOffline(value);};
-    await context.addInitScript(() => {window.printCalls = 0; window.print = () => window.printCalls++;});
+    await context.addInitScript(() => {
+      window.printCalls = 0; window.print = () => window.printCalls++;
+      const open = indexedDB.open.bind(indexedDB);
+      indexedDB.open = (...args) => {
+        const request = open(...args);
+        request.addEventListener('success', () => {window.libraryConnection = request.result;});
+        return request;
+      };
+    });
     page = await context.newPage();
     const errors = []; const uploads = [];
     page.on("pageerror", error => {
@@ -104,6 +112,36 @@ async function restore(page, file) {
     let saved = await backup(page, firstBackup);
     assert.equal(hash(Buffer.from(saved.designs[0].original, "base64")), hash(imageBytes));
     assert.equal(saved.designs[0].framings["58"].zoom, 1.41);
+    // The installed app may remain open across browser lifecycle changes.
+    // Reproduce the exact stale handle, then exercise the user-facing editor
+    // and backup paths without reloading or replacing the board.
+    await page.evaluate(() => {window.libraryConnection.close();});
+    await page.locator("#edit-design").click(); await ready(page);
+    await page.locator("#design-editor[open]").waitFor();
+    assert.equal(await page.locator("#zoom-number").inputValue(), "141");
+    await page.locator("#close-editor").click();
+    await page.evaluate(() => {window.libraryConnection.close();});
+    const reconnected = await backup(page, path.join(temp, 'after-reconnect.badgeproof'));
+    assert.deepEqual(reconnected.preferences, saved.preferences, 'reconnect preserves all placements and scale');
+    assert.equal(reconnected.designs[0].original, saved.designs[0].original);
+    {
+      const missingContext = await browser.newContext({acceptDownloads:true});
+      const missingPage = await missingContext.newPage();
+      await missingPage.addInitScript(preferences => {
+        localStorage.setItem('badge-composer-size', JSON.stringify(preferences.size));
+        localStorage.setItem('badge-composer-layouts', JSON.stringify(preferences.layouts));
+        localStorage.setItem('badge-composer-quantities', JSON.stringify(preferences.quantities));
+      }, saved.preferences);
+      await missingPage.goto(base); await ready(missingPage);
+      assert.match(await missingPage.locator('#status').innerText(), /cadrages sont conservés/);
+      await missingPage.locator('#export').click(); await ready(missingPage);
+      assert.match(await missingPage.locator('#status').innerText(), /cadrages sont conservés/);
+      await missingPage.locator('#files').setInputFiles(path.join(__dirname, 'fixtures/high-resolution.png')); await ready(missingPage);
+      const recoveredLayout = await missingPage.evaluate(() => JSON.parse(localStorage.getItem('badge-composer-layouts')));
+      assert.deepEqual(recoveredLayout['58'], saved.preferences.layouts['58'], 'reimporting a missing original must preserve existing scale and positions');
+      assert.equal(await missingPage.locator('.slot img').count(), 2);
+      await missingContext.close();
+    }
 
     // Seed the previous IndexedDB schema before loading the application. No
     // schema-v1 release was published; this still pins byte-preserving upgrades.

@@ -32,6 +32,7 @@ const translations = {
   installApp: ["Installer l’application", "Install app"],
   storageUnavailable: ["Le stockage du navigateur est indisponible. Utilisez une fenêtre normale avec le stockage des sites autorisé.", "Browser storage is unavailable. Use a normal window with site storage allowed."],
   storageFull: ["Le navigateur n’a plus assez de place. Sauvegardez la bibliothèque puis libérez de l’espace sur l’appareil.", "The browser has insufficient storage. Back up the library, then free some space on the device."],
+  libraryMissing: ["Des visuels enregistrés ne sont plus disponibles. La planche et ses cadrages sont conservés. Réimportez les fichiers originaux ou une sauvegarde avant d’imprimer. Ne fermez pas une autre fenêtre qui contient encore vos visuels.", "Saved designs are no longer available. The sheet and its framing are preserved. Reimport the originals or a backup before printing. Keep any other window that still contains your designs open."],
   fileTooLarge: ["Choisissez un fichier de 64 Mo maximum.", "Choose a file up to 64 MB."],
   invalidBackup: ["Sauvegarde invalide ou endommagée. La bibliothèque n’a pas été modifiée.", "Invalid or damaged backup. The library was not changed."],
   backupTooLarge: ["La sauvegarde dépasse les limites du format (4 Go ou 10 000 visuels). Aucun fichier incomplet n’a été téléchargé. Conservez les données de ce navigateur.", "The backup exceeds the format limits (4 GB or 10,000 designs). No incomplete file was downloaded. Keep this browser’s data."],
@@ -685,12 +686,14 @@ async function importFiles(files, target = null) {
           });
           const record = await response.json();
           let asset = assets.find(item => item.id === record.id);
+          const restoringPlacements = !asset && target === null && Object.values(layouts).some(layout =>
+            Array.isArray(layout) && layout.some(item => item?.assetId === record.id));
           if (!asset) {
             asset = {...design, id: record.id, name: record.name, framings: record.framings || {}, sizes: record.sizes ?? (design.suggestedSizes?.length ? design.suggestedSizes : [presetId])};
             assets.push(asset);
             if (library.local) await cacheAsset(asset);
           } else if (design.image) URL.revokeObjectURL(design.preview);
-          const empty = next === null ? slots().indexOf(null) : next;
+          const empty = restoringPlacements ? -1 : next === null ? slots().indexOf(null) : next;
           if (empty >= 0 && empty < slots().length) {
             slots()[empty] = stateFor(asset.id);
             next = null;
@@ -742,6 +745,7 @@ function circularClip(page, cx, cy, radius) {
 async function buildPDF(proof) {
   const format = preset();
   const placements = slots().map(item => item && {...item});
+  if (placements.some(item => item && !assetFor(item))) throw Object.assign(new Error("libraryMissing"), {code:"libraryMissing"});
   const pdf = await PDFDocument.create();
   pdf.catalog.set(PDFName.of("ViewerPreferences"), pdf.context.obj({PrintScaling: PDFName.of("None")}));
   pdf.setTitle(format.face + " mm - A4 badge sheet");
@@ -1175,12 +1179,13 @@ async function loadLibrary() {
   for (const key of Object.keys(PRESETS)) {
     if (Array.isArray(layouts[key])) {
       layouts[key] = layouts[key].map(item => {
-        if (!assetFor(item) || !Number.isFinite(item.zoom) || item.zoom <= 0 || !Number.isFinite(item.x) || !Number.isFinite(item.y)) return null;
+        if (!item || !Number.isFinite(item.zoom) || item.zoom <= 0 || !Number.isFinite(item.x) || !Number.isFinite(item.y)) return null;
         return {...item, zoom: Math.min(2, item.zoom)};
       });
     }
   }
-  status(failed.length ? t("failure") + " " + failed.join(" · ") : "", failed.length > 0);
+  const missing = Object.values(layouts).some(layout => Array.isArray(layout) && layout.some(item => item && !assetFor(item)));
+  status(missing ? t("libraryMissing") : failed.length ? t("failure") + " " + failed.join(" · ") : "", missing || failed.length > 0);
   $("#library-disclosure").open = window.innerWidth > 900 || assets.length === 0;
 }
 
@@ -1192,7 +1197,7 @@ $("#help").onclick = () => $("#app-help").showModal();
 $("#close-help").onclick = () => $("#app-help").close();
 $("#export-backup").onclick = async () => {
   await work(t("backingUp"), async () => {
-    const backup = await makeBackup(library, {size: presetId, language, layouts, quantities});
+    const backup = await makeBackup(library, {size: presetId, language, layouts, quantities}, assets.map(asset => asset.id));
     const url = URL.createObjectURL(backup);
     const link = document.createElement("a");
     link.href = url;

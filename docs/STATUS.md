@@ -1,6 +1,16 @@
 # Status and next steps
 
-Last reconciled: 2026-11-23 (Europe/Paris). Start here when resuming maintenance.
+Last reconciled: 2026-12-04 (Europe/Paris). Start here when resuming maintenance.
+
+## Active repair: v0.3.1 library recovery
+
+[Issue #9](https://github.com/tzioup-lab/badge-proof/issues/9) records a real installed Chrome/macOS failure: a closed database connection blocked imports, deletion, framing and PDF/printing. A fresh window found no stored designs. The closure/removal trigger remains unconfirmed.
+
+The repair reconnects a closed handle without reloading the board, preserves placements when originals are missing, prevents incomplete PDF/backup output, and restores existing placements when matching originals are reimported. An explicit import or reviewed backup can recreate removed storage. The full isolated macOS/Chrome suite passes; [verification](VERIFICATION.md#closed-library-regression-4-december-2026) records the exact failing and passing cases.
+
+The affected user's 18 originals have all been recovered and hash-checked. The exact 42 placements, including unrounded scale values, are in a portable backup outside the repository. Restoring the installed app and its seven-page print output must be verified separately before closing the incident. Do not publish the real designs or their recovery files.
+
+v0.3.1 is prepared on a feature branch; deployment and live acceptance are not yet claimed.
 
 ## Shipped
 
@@ -14,7 +24,7 @@ Offline preparation, portable backups and deferred app updates are implemented. 
 
 Release verification is complete: [all three main-branch browser checks](https://github.com/tzioup-lab/badge-proof/actions/runs/45081671547) and [Pages publication](https://github.com/tzioup-lab/badge-proof/actions/runs/45081799177) passed for application commit `1e0da5e`. Live offline guidance, retained test artwork, A4 PDF export and the normal v0.2.0 → v0.3.0 update prompt were verified. The optional local interface is updated; private library files were preserved.
 
-No implementation PR or feature branch remains open from this session. The next work is the manual acceptance below, not another implementation pass.
+The earlier v0.3.0 session had no remaining implementation branches. The active storage repair above supersedes its no-code-work status.
 
 ## Accepted decisions
 

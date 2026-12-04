@@ -1,6 +1,18 @@
 # Verification baseline
 
-Last reconciled 2026-11-23 (Europe/Paris). Browser app v0.3.0 includes guided help and the compact workspace. [Current status and next steps](STATUS.md) distinguishes shipped work from manual acceptance. The earlier local-tool evidence below remains relevant to its shared composer.
+Last reconciled 2026-12-04 (Europe/Paris). [Current status and next steps](STATUS.md) distinguishes shipped work from manual acceptance. The earlier local-tool evidence below remains relevant to its shared composer.
+
+## Closed-library regression (4 December 2026)
+
+[Issue #9](https://github.com/tzioup-lab/badge-proof/issues/9) tracks an installed Chrome/macOS window whose imports, deletion, framing and PDF/printing failed with `IDBDatabase: The database connection is closing.`
+
+- **Before:** `tests/storage-recovery.cjs` deliberately closes the actual connection and reads an original through the real library API. It reproduced the reported `InvalidStateError` exactly.
+- **After:** a fresh connection preserves original bytes and saved framing across repeated closures. Only transaction creation retries, once; started writes are not replayed. A deleted database is distinguished from a closed connection; explicit import/restore can recreate storage.
+- The browser regression closes the live handle before opening the framing dialog and exporting a portable backup, without a reload. Layout, scale and original-byte equality are asserted.
+- A separate regression starts with saved placements and no matching originals: the board survives, PDF and incomplete backup are refused, and reimporting the original restores its placements without adding copies or changing framing. Before the importer fix, this test caught an unwanted extra default-scale copy.
+- The macOS/Chrome archive, framing, print-settings and browser suite passed. These use synthetic files and isolated browser profiles. The affected user's private recovery is separate and is not established by this test result.
+
+The original reason Chrome closed/removed storage is not confirmed. Preserve an affected live window before reloading. Do not clear site data, reinstall the app or treat an empty replacement window as a safe migration. Recovery artifacts and real artwork must remain outside GitHub.
 
 ## Verified locally on macOS / Chrome
 
@@ -27,7 +39,8 @@ The regression reproduced two-page overflow with a Letter override; A4 with zero
 - `bootstrap_check.py`: isolated dependency repair and Mac launcher simulation.
 - `tests/saved-framing.cjs`: per-size disk persistence, new-copy and batch reuse, thumbnail framing, invalid-value rejection and original byte preservation.
 - `tests/print-settings.cjs`: bilingual print reminder, cancellation, mobile layout, reproduced Letter overflow and correct one-/two-page A4 output.
-- `npm test`: starts its own temporary server/library and runs the archive, saved-framing, print-settings and browser-app checks.
+- `tests/storage-recovery.cjs`: closed-handle reconnection, exact original/framing retention, deleted-library detection, explicit recovery and incomplete-backup rejection.
+- `npm test`: starts its own temporary server/library and runs the archive, storage-recovery, saved-framing, print-settings and browser-app checks.
 
 Earlier broad integration checks were performed in the development workspace. Their private artwork and machine-specific scripts are not included in this repository.
 

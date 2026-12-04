@@ -31,6 +31,8 @@ Artwork stays in browser storage on your device. The site does not upload your d
 
 **Clearing site data can delete the library.** Browser storage protection can be requested in Help, but it does not replace a backup. Changing browser, profile, device or Safari Dock app can open a separate library.
 
+If the library connection closes while the app is open, it reconnects without reloading the sheet. If originals have disappeared from storage, the app keeps the saved placements and framing, reports the missing files, and refuses an incomplete PDF or backup. Reimporting matching originals restores their existing placements; a backup can also restore the library. Keep an older window containing your designs open until your recovery is verified. See [the recovery evidence](docs/VERIFICATION.md#closed-library-regression-4-december-2026).
+
 To restore or move devices, choose **Import backup**, review its contents and confirm. Matching design IDs are updated; unrelated designs remain. The backup's sheet settings replace current settings. Invalid/corrupt backups are rejected before library writes; imports commit in one database transaction.
 
 Existing local-server users can export from the updated local interface through Help and import that file into the website. The original `.library` folder is kept. The website cannot silently read a different local installation's files or browser preferences.

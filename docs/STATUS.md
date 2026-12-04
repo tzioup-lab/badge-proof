@@ -2,7 +2,7 @@
 
 Last reconciled: 2026-12-04 (Europe/Paris). Start here when resuming maintenance.
 
-## Active repair: v0.3.1 library recovery
+## Current release: v0.3.1 library recovery
 
 [Issue #9](https://github.com/tzioup-lab/badge-proof/issues/9) records a real installed Chrome/macOS failure: a closed database connection blocked imports, deletion, framing and PDF/printing. A fresh window found no stored designs. The closure/removal trigger remains unconfirmed.
 
@@ -10,11 +10,11 @@ The repair reconnects a closed handle without reloading the board, preserves pla
 
 The affected user's 18 originals have all been recovered and hash-checked. The exact 42 placements, including unrounded scale values, are in a portable backup outside the repository. Restoring the installed app and its seven-page print output must be verified separately before closing the incident. Do not publish the real designs or their recovery files.
 
-v0.3.1 is prepared on a feature branch; deployment and live acceptance are not yet claimed.
+**v0.3.1 is published.** [PR #10](https://github.com/tzioup-lab/badge-proof/pull/10) merged as `4984047`; [all main-branch engine checks](https://github.com/tzioup-lab/badge-proof/actions/runs/47420758047) and [Pages publication](https://github.com/tzioup-lab/badge-proof/actions/runs/47420954483) passed. Private recovery produced a verified seven-page A4 PDF with PrintScaling None and a complete portable backup; an isolated restore/reload retained all 18 originals and exact 42 placements. Actual installed-window import/update verification is pending the user's file selection. Keep #9 open until that check is recorded.
 
-## Shipped
+## Previous release: v0.3.0
 
-**[Badge Proof v0.3.0](https://tzioup-lab.github.io/badge-proof/)** is live on free GitHub Pages. [Implementation PR #3](https://github.com/tzioup-lab/badge-proof/pull/3) is merged and [delivery issue #1](https://github.com/tzioup-lab/badge-proof/issues/1) is closed.
+**[Badge Proof](https://tzioup-lab.github.io/badge-proof/)** runs on free GitHub Pages. [Implementation PR #3](https://github.com/tzioup-lab/badge-proof/pull/3) is merged and [delivery issue #1](https://github.com/tzioup-lab/badge-proof/issues/1) is closed. v0.3.0 added the guided interface described below; v0.3.1 adds the storage recovery above.
 
 The app imports supplied artwork, saves a local library and per-size framing, composes quantities across A4 pages, and exports clean/guided PDFs or prepares direct printing. It supports 25, 32 and 58 mm presets and French/English. It does not generate artwork or slogans; that remains a separate project.
 
@@ -42,9 +42,10 @@ Changing browser/profile or using Safari's separate Dock app can open a differen
 
 ## Next work, in order
 
-1. **[Manual acceptance #2](https://github.com/tzioup-lab/badge-proof/issues/2):** Safari Add to Dock on Mac, Chrome/Edge installation on Windows, a subsequent deployed update on each, and physical print/press measurements. Record actual device/browser and measured results. Green engine tests do not complete these runs.
-2. **Local-library move, if wanted:** the session exported and hash-checked the existing disk library. Import into the chosen browser/app has not been confirmed. The source remains available; do not assume migration has occurred or overwrite a current sheet without reviewing the import prompt.
-3. Address concrete findings from those runs before expanding scope. Keep the optional local launcher as a fallback.
+1. **[Installed-app recovery #9](https://github.com/tzioup-lab/badge-proof/issues/9):** confirm the recovered backup was imported into the affected Chrome app, verify all 18 designs/42 placements, apply v0.3.1, then verify framing, backup and print preparation. A ready PDF is already preserved privately; no further code work is required before this check.
+2. **Historical [manual acceptance #2](https://github.com/tzioup-lab/badge-proof/issues/2):** the issue is closed with its checklist checked, but its body also says native installation/physical sign-off is incomplete and contains no device/run comments. Do not infer missing hardware measurements from the tracker state. Record actual device/browser and measured results when running future acceptance. Green engine tests do not establish physical scale.
+3. **Old disk-library transfer, if needed:** an earlier session exported and hash-checked the separate disk library. Preserve that source. Do not overwrite the current recovered browser board to repeat that migration without reviewing the import prompt.
+4. Address concrete findings from those runs before expanding scope. Keep the optional local launcher as a fallback.
 
 ## Questions and candidates, not committed scope
 

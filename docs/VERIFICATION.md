@@ -14,6 +14,8 @@ Last reconciled 2026-12-04 (Europe/Paris). [Current status and next steps](STATU
 
 The original reason Chrome closed/removed storage is not confirmed. Preserve an affected live window before reloading. Do not clear site data, reinstall the app or treat an empty replacement window as a safe migration. Recovery artifacts and real artwork must remain outside GitHub.
 
+**Publication:** [PR #10](https://github.com/tzioup-lab/badge-proof/pull/10) merged as `4984047`. [Main Chromium/Firefox/WebKit checks](https://github.com/tzioup-lab/badge-proof/actions/runs/47420758047) and [Pages publication](https://github.com/tzioup-lab/badge-proof/actions/runs/47420954483) passed. The public assets were read back as build `0.3.1-607be5666bbc`, with matching service-worker version and recovery code. A private full-size recovery restored all 18 hash-matched originals and exact 42 placements, survived a fresh isolated-browser reload, and produced a seven-page A4 PDF with PrintScaling None. Verification in the user's installed app is still pending their backup-file selection; no physical print measurement is claimed.
+
 ## Verified locally on macOS / Chrome
 
 - Importing PNG, JPEG, WebP and PDF artwork; original bytes retained.
@@ -46,7 +48,7 @@ Earlier broad integration checks were performed in the development workspace. Th
 
 ## Remaining manual acceptance
 
-[Issue #2](https://github.com/tzioup-lab/badge-proof/issues/2) owns the browser-route sign-off:
+Historical [issue #2](https://github.com/tzioup-lab/badge-proof/issues/2) is closed with checked items, while its body still says these runs are incomplete and has no device/result comments. Treat its tracker state as ambiguous evidence. The following hardware checks still require an actual reported run:
 
 - Safari Add to Dock on macOS Sonoma 14+ and Chrome/Edge installation on Windows, including offline reopening and backup import.
 - A subsequent deployed version: defer then accept its update on each OS; verify retained originals, framing and settings.

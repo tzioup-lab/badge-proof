@@ -4,6 +4,30 @@ const path = require("node:path");
 const {chromium} = require("playwright");
 const {PDFDocument} = require("../vendor/pdf-lib.min.js");
 
+async function badgePixels(page, pdfBytes) {
+  return page.evaluate(async data => {
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d");
+    if (data) {
+      const pdfjs = await import("/vendor/pdf.mjs");
+      const documentPDF = await pdfjs.getDocument({data: Uint8Array.from(data), isEvalSupported: false}).promise;
+      const firstPage = await documentPDF.getPage(1);
+      const viewport = firstPage.getViewport({scale: 300 / 72});
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      await firstPage.render({canvasContext: context, viewport}).promise;
+      await documentPDF.destroy();
+    } else {
+      const printed = document.querySelector("#print-output img");
+      canvas.width = printed.naturalWidth;
+      canvas.height = printed.naturalHeight;
+      context.drawImage(printed, 0, 0);
+    }
+    const px = mm => Math.round(mm * 300 / 25.4);
+    return [57.5, 90.5, 94.5].map(x => Array.from(context.getImageData(px(x), px(56.5), 1, 1).data));
+  }, pdfBytes ? Array.from(pdfBytes) : null);
+}
+
 (async () => {
   const browser = await chromium.launch({channel: process.env.BADGE_PROOF_BROWSER || undefined, headless: true});
   try {
@@ -11,8 +35,27 @@ const {PDFDocument} = require("../vendor/pdf-lib.min.js");
     await page.addInitScript(() => {window.printCalls = 0; window.print = () => window.printCalls++;});
     await page.goto(process.env.BADGE_PROOF_TEST_URL);
     await page.locator("main:not([inert])").waitFor();
-    await page.locator("#files").setInputFiles(path.join(__dirname, "fixtures/high-resolution.png"));
+    const png = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 512;
+      const context = canvas.getContext("2d");
+      context.fillRect(0, 0, 512, 512);
+      context.fillStyle = "#ffff00";
+      context.fillRect(156, 156, 200, 200);
+      return canvas.toDataURL("image/png").split(",")[1];
+    });
+    await page.locator("#files").setInputFiles({name: "wrap-test.png", mimeType: "image/png", buffer: Buffer.from(png, "base64")});
     await page.locator("main:not([inert])").waitFor();
+    await page.locator("#fit-safe").click();
+    assert.match(await page.locator("#quality-advice").innerText(), /découpe/);
+    await page.locator("#fill-background").check();
+    assert.doesNotMatch(await page.locator("#quality-advice").innerText(), /découpe/);
+    assert.equal(await page.locator(".slot.selected").evaluate(node => node.style.backgroundColor), "rgb(0, 0, 0)");
+    const download = page.waitForEvent("download");
+    await page.locator("#export").click();
+    const pdfPath = await (await download).path();
+    const expectedPixels = [[255, 255, 0, 255], [0, 0, 0, 255], [255, 255, 255, 255]];
+    assert.deepEqual(await badgePixels(page, fs.readFileSync(pdfPath)), expectedPixels, "PDF retains artwork and fills only up to the cut edge");
     await page.locator("#print").click();
     const setup = page.locator("#print-setup");
     const hasSetup = await setup.count() > 0;
@@ -28,6 +71,7 @@ const {PDFDocument} = require("../vendor/pdf-lib.min.js");
     }
     await page.waitForFunction(() => window.printCalls === 1);
     assert.equal(await page.locator(".print-page").count(), 1);
+    assert.deepEqual(await badgePixels(page), expectedPixels, "direct print matches the exported fill and cut geometry");
     await page.emulateMedia({media: "print"});
     const letter = await page.addStyleTag({content: "@page { size: Letter portrait; margin: 0; }"});
     const letterBytes = await page.pdf({preferCSSPageSize: true, printBackground: true});

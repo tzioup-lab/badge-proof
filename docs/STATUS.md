@@ -1,8 +1,14 @@
 # Status and next steps
 
-Last reconciled: 2026-12-04 (Europe/Paris). Start here when resuming maintenance.
+Last reconciled: 2026-12-10 (Europe/Paris). Start here when resuming maintenance.
 
-## Current release: v0.3.1 library recovery
+## Current release: v0.4.0 background fill
+
+[Badge Proof v0.4.0](https://tzioup-lab.github.io/badge-proof/) is live. **Fill background to cut edge** adds an optional solid colour behind a placed design, through the cut circle. On the 58 mm preset, the artwork can be sized for the face while the fill covers exposed areas out to the 70 mm cut line. The sheet preview, exported PDF and direct print use the same fill. **Save framing** remembers the colour for that design and badge size. Existing placements and backups without a fill continue to open as before.
+
+[PR #12](https://github.com/tzioup-lab/badge-proof/pull/12) merged as `c71ba40`. Chromium, Firefox and WebKit passed on that commit. [Pages publication](https://github.com/tzioup-lab/badge-proof/actions/runs/48638627785) succeeded, and the live version and build `0.4.0-eeb7f74c5cdc` were verified. See [release verification](VERIFICATION.md#background-fill-v040-10-december-2026).
+
+## Previous release: v0.3.1 library recovery
 
 [Issue #9](https://github.com/tzioup-lab/badge-proof/issues/9) records a real installed Chrome/macOS failure: a closed database connection blocked imports, deletion, framing and PDF/printing. A fresh window found no stored designs. The closure/removal trigger remains unconfirmed.
 
@@ -24,8 +30,6 @@ Offline preparation, portable backups and deferred app updates are implemented. 
 
 Release verification is complete: [all three main-branch browser checks](https://github.com/tzioup-lab/badge-proof/actions/runs/45081671547) and [Pages publication](https://github.com/tzioup-lab/badge-proof/actions/runs/45081799177) passed for application commit `1e0da5e`. Live offline guidance, retained test artwork, A4 PDF export and the normal v0.2.0 → v0.3.0 update prompt were verified. The optional local interface is updated; private library files were preserved.
 
-The earlier v0.3.0 session had no remaining implementation branches. The active storage repair above supersedes its no-code-work status.
-
 ## Accepted decisions
 
 | Topic | Current decision |
@@ -42,7 +46,7 @@ Changing browser/profile or using Safari's separate Dock app can open a differen
 
 ## Next work, in order
 
-1. **[Installed-app recovery #9](https://github.com/tzioup-lab/badge-proof/issues/9):** confirm the recovered backup was imported into the affected Chrome app, verify all 18 designs/42 placements, apply v0.3.1, then verify framing, backup and print preparation. A ready PDF is already preserved privately; no further code work is required before this check.
+1. **[Installed-app recovery #9](https://github.com/tzioup-lab/badge-proof/issues/9):** confirm the recovered backup was imported into the affected Chrome app, verify all 18 designs/42 placements, update to the current release, then verify framing, backup and print preparation. A ready PDF is already preserved privately. The check can proceed with the released app.
 2. **Historical [manual acceptance #2](https://github.com/tzioup-lab/badge-proof/issues/2):** the issue is closed with its checklist checked, but its body also says native installation/physical sign-off is incomplete and contains no device/run comments. Do not infer missing hardware measurements from the tracker state. Record actual device/browser and measured results when running future acceptance. Green engine tests do not establish physical scale.
 3. **Old disk-library transfer, if needed:** an earlier session exported and hash-checked the separate disk library. Preserve that source. Do not overwrite the current recovered browser board to repeat that migration without reviewing the import prompt.
 4. Address concrete findings from those runs before expanding scope. Keep the optional local launcher as a fallback.
@@ -59,6 +63,7 @@ There is no unanswered product decision blocking v0.3.0. The user asked how libr
 
 - [Verification](VERIFICATION.md) records test scope and live-release evidence; [distribution decision](BROWSER-DISTRIBUTION.md) explains storage, backup and update behavior.
 - Use a feature branch/PR. Run checks relevant to the change; the GitHub Checks workflow runs Chromium, Firefox and WebKit with synthetic artwork. Never publish real designs, backups or `.library` data as evidence.
+- The canonical remote is `tzioup-lab/badge-proof`. The ChatGPT Codex Connector is installed on `tzioup-lab` with this repository selected, and its repository write access was verified. Use the integration for branch and PR operations if the shell cannot reach GitHub. If writes return `403 Resource not accessible by integration`, check the installation on the organization. Public reads also work without that installation.
 - Successful main-branch Checks trigger Pages publication of the exact checked commit. Verify deployment and live app before calling an application release shipped. For a user-visible application release, update `package.json` and the matching package-lock root version; the static builder adds its content hash.
 - Documentation-only changes do not require an app-version bump. Repository docs are excluded from the static app build.
 - No dependency or build work remains pending from this session. No repository credentials or machine-specific setup is required by end users.

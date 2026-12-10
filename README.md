@@ -52,7 +52,7 @@ The original Mac/Windows launchers remain available for running a disk-backed lo
 1. Choose **25, 32 or 58 mm**.
 2. Drop PNG, JPEG, WebP or PDF files into the library, or import a direct image/PDF URL.
 3. Place designs in circles, or set a quantity beneath each thumbnail and choose **Compose these quantities**. Extra A4 pages are created automatically.
-4. Open **Crop and check** to drag and zoom artwork. **Save framing** stores that crop in the library for the current badge size. New copies and quantity batches reuse it. **Apply to copies** updates copies already on the sheet.
+4. Open **Crop and check** to drag and zoom artwork. Use **Fill background to cut edge** to add a solid colour behind artwork that leaves paper exposed. **Save framing** stores the crop and background colour for the current badge size. New copies and quantity batches reuse them. **Apply to copies** updates copies already on the sheet.
 5. Inspect the safe-area overlay and effective resolution. Print or export the clean PDF; a separate guided proof includes the internal zones.
 
 The library scrolls within its panel and offers search, intended-size tags and a resolution filter. Saved framing appears in thumbnails. Original image/PDF bytes are preserved.

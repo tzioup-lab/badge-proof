@@ -68,6 +68,10 @@
             <label><span data-t="vertical">Vertical</span><span class="number-unit"><input id="y-number" type="number" min="-70" max="70" step=".5" value="0" aria-label="Position verticale">mm</span></label>
           </div>
           <div class="placement-actions"><button id="reset" class="secondary" data-t="center">Recentrer</button><button id="fit-safe" class="secondary" data-t="fitSafe">Tout dans la zone sûre</button></div>
+          <div class="background-fill" data-background-control>
+            <label><input id="fill-background" type="checkbox"><span data-t="fillBackground">Remplir le fond jusqu’à la découpe</span></label>
+            <input id="background-colour" type="color" value="#000000" aria-label="Couleur du fond" disabled>
+          </div>
           <p id="resolution" class="hint"></p>
           <div id="quality-advice" class="quality-advice"></div>
           <button id="quality-fit" class="text-button" data-t="qualityFit">Réduire pour atteindre 300 ppp</button>
@@ -86,9 +90,13 @@
   <p class="hint" data-t="dragCrop">Glissez l’image pour déplacer le cadrage. Vérifiez le texte dans le cercle intérieur.</p>
   <div id="editor-canvas" class="editor-canvas"></div>
   <label class="editor-zoom"><span data-t="zoom">Taille</span><input id="editor-zoom" type="range" min="0.000001" max="200" step="any"><span id="editor-zoom-value"></span></label>
+  <div class="background-fill" data-background-control>
+    <label><input id="editor-fill-background" type="checkbox"><span data-t="fillBackground">Remplir le fond jusqu’à la découpe</span></label>
+    <input id="editor-background-colour" type="color" value="#000000" aria-label="Couleur du fond" disabled>
+  </div>
   <p id="editor-quality" class="hint"></p>
   <p id="editor-framing-help" class="hint" aria-live="polite"></p>
-  <div class="editor-actions"><button id="editor-save-framing" class="primary" data-t="saveFraming">Enregistrer le cadrage</button><button id="editor-apply-all" class="secondary" data-t="applyCopies">Appliquer aux exemplaires de ce visuel</button><button id="editor-center" class="secondary" data-t="center">Recentrer</button><button id="editor-fit" class="secondary" data-t="qualityFit">Réduire pour atteindre 300 ppp</button></div>
+  <div class="editor-actions"><button id="editor-save-framing" class="primary" data-t="saveFraming">Enregistrer le cadrage</button><button id="editor-apply-all" class="secondary" data-t="applyCopies">Appliquer aux exemplaires de ce visuel</button><button id="editor-center" class="secondary" data-t="center">Recentrer</button><button id="editor-fit-safe" class="secondary" data-t="fitSafe">Tout dans la zone sûre</button><button id="editor-fit" class="secondary" data-t="qualityFit">Réduire pour atteindre 300 ppp</button></div>
   <p class="hint" data-t="visualCheck">La résolution est vérifiée. Le texte, le contraste et les détails importants restent à contrôler visuellement.</p>
 </dialog>
 <dialog id="print-setup" aria-labelledby="print-setup-title" aria-describedby="print-setup-intro">

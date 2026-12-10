@@ -193,6 +193,9 @@ class Handler(SimpleHTTPRequestHandler):
                         raise ValueError
                     if key == "zoom" and value == 0:
                         raise ValueError
+                if "background" in framing and (not isinstance(framing["background"], str)
+                        or not re.fullmatch(r"#[0-9a-fA-F]{6}", framing["background"])):
+                    raise ValueError
             preview = payload.get("preview")
             if preview is not None:
                 preview = base64.b64decode(preview, validate=True)
@@ -210,7 +213,10 @@ class Handler(SimpleHTTPRequestHandler):
             if sizes is not None:
                 record["sizes"] = sorted(set(sizes))
             if framing is not None:
-                record.setdefault("framings", {})[framing["size"]] = {key: framing[key] for key in ["zoom", "x", "y"]}
+                saved_framing = {key: framing[key] for key in ["zoom", "x", "y"]}
+                if "background" in framing:
+                    saved_framing["background"] = framing["background"].lower()
+                record.setdefault("framings", {})[framing["size"]] = saved_framing
             if info is not None:
                 record["info"] = {key: info[key] for key in ["kind", "mime", "width", "height", "pdfQuality", "suggestedSizes"] if key in info}
             if preview is not None:

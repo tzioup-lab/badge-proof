@@ -1,7 +1,7 @@
 import * as pdfjs from "./vendor/pdf.mjs";
 import {PRESETS} from "./presets.js";
 import {inspectPDFPage, qualityAtSize} from "./quality.js";
-import {openLibrary, importURL, base64Bytes} from "./library-store.js";
+import {openLibrary, importURL, base64Bytes, isBackgroundColour} from "./library-store.js";
 import {makeBackup, readBackup} from "./backup.js";
 import {startShell} from "./app-shell.js";
 import {startGuidance} from "./guidance.js";
@@ -80,6 +80,8 @@ const translations = {
   vertical: ["Vertical", "Vertical"],
   center: ["Recentrer", "Reset placement"],
   fitSafe: ["Tout dans la zone sûre", "Fit inside safe circle"],
+  fillBackground: ["Remplir le fond jusqu’à la découpe", "Fill background to cut edge"],
+  backgroundColour: ["Couleur du fond", "Background colour"],
   repeat: ["Remplir les cercles vides", "Fill empty circles"],
   removeSlot: ["Retirer de la planche", "Remove from sheet"],
   printSettings: ["Avant d’imprimer", "Before printing"],
@@ -181,6 +183,7 @@ const preset = () => PRESETS[presetId];
 const assetFor = placement => assets.find(asset => asset.id === placement?.assetId);
 const originalState = id => ({assetId: id, zoom: 1, x: 0, y: 0});
 const stateFor = id => ({...originalState(id), ...assets.find(asset => asset.id === id)?.framings?.[presetId]});
+const backgroundFor = placement => isBackgroundColour(placement?.background) ? placement.background.toLowerCase() : "";
 
 function slots() {
   if (!Array.isArray(layouts[presetId])) layouts[presetId] = [];
@@ -232,8 +235,8 @@ function qualityDescription(asset, placement) {
     if (quality.uncertain) notes.push(t("unknownQuality"));
   }
   const size = dimensions(asset, placement);
-  if (size.width / 2 - Math.abs(placement.x) < preset().cut / 2 - .01 ||
-      size.height / 2 - Math.abs(placement.y) < preset().cut / 2 - .01) notes.push(t("noBleed"));
+  if (!backgroundFor(placement) && (size.width / 2 - Math.abs(placement.x) < preset().cut / 2 - .01 ||
+      size.height / 2 - Math.abs(placement.y) < preset().cut / 2 - .01)) notes.push(t("noBleed"));
   if (asset.sizes?.length && !asset.sizes.includes(presetId)) notes.push(t("sizeMismatch"));
   return {quality, label, notes};
 }
@@ -317,6 +320,7 @@ function renderLibrary() {
       preview.className = "saved-framing-preview";
       const placement = stateFor(asset.id);
       const size = dimensions(asset, placement);
+      preview.style.backgroundColor = backgroundFor(placement);
       image.style.width = size.width / preset().cut * 100 + "%";
       image.style.height = size.height / preset().cut * 100 + "%";
       image.style.left = 50 + placement.x / preset().cut * 100 + "%";
@@ -459,6 +463,7 @@ function renderSheet() {
       const asset = assetFor(placement);
       if (asset) {
         const size = dimensions(asset, placement);
+        node.style.backgroundColor = backgroundFor(placement);
         const image = document.createElement("img");
         image.src = asset.preview;
         image.alt = asset.name;
@@ -553,6 +558,7 @@ function render() {
   $("#zoom-number").setAttribute("aria-label", t("zoom") + " %");
   $("#x-number").setAttribute("aria-label", t("horizontal") + " mm");
   $("#y-number").setAttribute("aria-label", t("vertical") + " mm");
+  renderBackgroundControl($("#fill-background"), $("#background-colour"), current);
   $("#resolution").classList.remove("warning");
   $("#resolution").textContent = "";
   $("#quality-advice").textContent = "";
@@ -777,14 +783,26 @@ async function buildPDF(proof) {
       const [x, y] = format.centers[index % capacity];
       const cx = x * MM, cy = (297 - y) * MM;
       const size = dimensions(asset, placement, format);
-      circularClip(page, cx, cy, format.cut * MM / 2);
+      const diameter = format.cut * MM;
+      circularClip(page, cx, cy, diameter / 2);
+      const background = backgroundFor(placement);
+      if (background) {
+        const [red, green, blue] = background.match(/[0-9a-f]{2}/g).map(channel => parseInt(channel, 16) / 255);
+        page.drawRectangle({
+          x: cx - diameter / 2, y: cy - diameter / 2, width: diameter, height: diameter,
+          color: rgb(red, green, blue),
+        });
+      }
       const options = {
         x: cx - size.width * MM / 2 + placement.x * MM,
         y: cy - size.height * MM / 2 - placement.y * MM,
         width: size.width * MM, height: size.height * MM,
       };
-      if (asset.kind === "pdf") page.drawPage(embedded.get(asset.id), options);
-      else page.drawImage(embedded.get(asset.id), options);
+      if (asset.kind === "pdf") {
+        // The PDF preview treats the imported page as paper over the fill.
+        if (background) page.drawRectangle({...options, color: rgb(1, 1, 1)});
+        page.drawPage(embedded.get(asset.id), options);
+      } else page.drawImage(embedded.get(asset.id), options);
       page.pushOperators(popGraphicsState());
       if (proof) {
         for (const [diameter, color] of [[format.face, rgb(.16, .61, .57)], [format.safe, rgb(.79, .55, .13)]]) {
@@ -887,6 +905,15 @@ function reduceTo300() {
   render();
 }
 
+function renderBackgroundControl(checkbox, picker, placement) {
+  const background = backgroundFor(placement);
+  checkbox.checked = Boolean(background);
+  picker.disabled = !background;
+  const value = background || "#000000";
+  if (picker.value !== value) picker.value = value;
+  picker.setAttribute("aria-label", t("backgroundColour"));
+}
+
 function renderEditor() {
   const placement = slots()[selected];
   const asset = assetFor(placement);
@@ -895,6 +922,7 @@ function renderEditor() {
     return;
   }
   const canvas = $("#editor-canvas");
+  canvas.style.backgroundColor = backgroundFor(placement);
   const size = dimensions(asset, placement);
   const image = document.createElement("img");
   image.src = asset.editorPreview || asset.image?.src || asset.preview;
@@ -914,12 +942,14 @@ function renderEditor() {
   }
   $("#editor-zoom").value = Number((placement.zoom * 100).toFixed(6));
   $("#editor-zoom-value").textContent = Number((placement.zoom * 100).toFixed(6)) + "%";
+  renderBackgroundControl($("#editor-fill-background"), $("#editor-background-colour"), placement);
   const description = qualityDescription(asset, placement);
   $("#editor-quality").textContent = [description.label, ...description.notes].join(" ");
   $("#editor-quality").classList.toggle("warning", description.quality.ppi !== null && description.quality.ppi < 300);
   $("#editor-fit").disabled = description.quality.ppi === null || description.quality.ppi >= 300;
   const saved = asset.framings?.[presetId];
-  const matchesSaved = saved && ["zoom", "x", "y"].every(key => Math.abs(saved[key] - placement[key]) < .000001);
+  const matchesSaved = saved && backgroundFor(saved) === backgroundFor(placement) &&
+    ["zoom", "x", "y"].every(key => Math.abs(saved[key] - placement[key]) < .000001);
   $("#editor-framing-help").textContent = t(matchesSaved ? "framingSaved" : "framingHelp").replace("{size}", preset().face);
   $("#editor-save-framing").disabled = busy || !!matchesSaved;
   $("#editor-apply-all").disabled = busy;
@@ -976,6 +1006,21 @@ $("#editor-zoom").oninput = event => {
   saveLayout();
   renderEditor();
 };
+for (const control of document.querySelectorAll("[data-background-control]")) {
+  const checkbox = control.querySelector("input[type=checkbox]");
+  const picker = control.querySelector("input[type=color]");
+  function updateBackground() {
+    const placement = slots()[selected];
+    if (!assetFor(placement)) return;
+    if (checkbox.checked && isBackgroundColour(picker.value)) placement.background = picker.value;
+    else delete placement.background;
+    saveLayout();
+    render();
+  }
+  checkbox.onchange = updateBackground;
+  picker.oninput = updateBackground;
+  picker.onchange = updateBackground;
+}
 $("#design-editor").addEventListener("close", () => render());
 $("#editor-save-framing").onclick = async () => {
   const placement = slots()[selected];
@@ -983,6 +1028,8 @@ $("#editor-save-framing").onclick = async () => {
   if (!asset) return;
   const size = presetId;
   const framing = {size, ...Object.fromEntries(["zoom", "x", "y"].map(key => [key, placement[key]]))};
+  const background = backgroundFor(placement);
+  if (background) framing.background = background;
   await work(t("savingFraming"), async () => {
     const response = await request("/api/library/" + asset.id, {
       method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({framing}),
@@ -995,9 +1042,9 @@ $("#editor-save-framing").onclick = async () => {
 $("#editor-apply-all").onclick = () => {
   const selectedPlacement = slots()[selected];
   if (!selectedPlacement) return;
-  for (const placement of slots()) {
-    if (placement?.assetId === selectedPlacement.assetId) Object.assign(placement, selectedPlacement);
-  }
+  slots().forEach((placement, index, placements) => {
+    if (placement?.assetId === selectedPlacement.assetId) placements[index] = {...selectedPlacement};
+  });
   saveLayout();
   render();
 };
@@ -1103,11 +1150,12 @@ for (const id of ["zoom", "zoom-number", "x-number", "y-number"]) {
   };
 }
 $("#reset").onclick = () => {
-  if (slots()[selected]) slots()[selected] = originalState(slots()[selected].assetId);
+  const placement = slots()[selected];
+  if (placement) Object.assign(placement, originalState(placement.assetId));
   saveLayout();
   render();
 };
-$("#fit-safe").onclick = () => {
+function fitInsideSafe() {
   const placement = slots()[selected];
   const asset = assetFor(placement);
   if (!asset) return;
@@ -1116,7 +1164,8 @@ $("#fit-safe").onclick = () => {
   placement.x = placement.y = 0;
   saveLayout();
   render();
-};
+}
+$("#fit-safe").onclick = $("#editor-fit-safe").onclick = fitInsideSafe;
 $("#remove").onclick = () => {
   slots()[selected] = null;
   saveLayout();

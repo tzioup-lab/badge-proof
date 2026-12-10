@@ -32,6 +32,8 @@ const blobOf = (value, type) => value instanceof Blob ? value : new Blob([value]
 function validateInfo(info) {
   if (!info || typeof info !== "object" || ![info.width, info.height].every(value => Number.isFinite(value) && value > 0)) throw problem("invalidBackup");
 }
+export const isBackgroundColour = value => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
+
 export function validateFramings(framings = {}) {
   if (!framings || typeof framings !== "object" || Array.isArray(framings)) throw problem("invalidBackup");
   const clean = {};
@@ -39,6 +41,10 @@ export function validateFramings(framings = {}) {
     if (!SIZES.includes(size) || !crop || !Number.isFinite(crop.zoom) || crop.zoom <= 0 || crop.zoom > 2 ||
         ![crop.x, crop.y].every(value => Number.isFinite(value) && Math.abs(value) <= 70)) throw problem("invalidBackup");
     clean[size] = {zoom: crop.zoom, x: crop.x, y: crop.y};
+    if (crop.background !== undefined) {
+      if (!isBackgroundColour(crop.background)) throw problem("invalidBackup");
+      clean[size].background = crop.background.toLowerCase();
+    }
   }
   return clean;
 }

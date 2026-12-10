@@ -66,7 +66,7 @@ main { display: grid; grid-template-columns: 270px minmax(0, 1fr); max-width: 16
 .asset img { width: 100%; aspect-ratio: 1; object-fit: contain; background: white; border-radius: 5px; }
 .asset span { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .saved-framing-preview { position: relative; aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: white; }
-.asset .saved-framing-preview img { position: absolute; max-width: none; aspect-ratio: auto; border-radius: 0; transform: translate(-50%, -50%); }
+.asset .saved-framing-preview img { position: absolute; max-width: none; aspect-ratio: auto; border-radius: 0; transform: translate(-50%, -50%); background: transparent; }
 .asset-framing { color: var(--accent); font-size: 9px; }
 .asset[aria-pressed=true] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .delete-asset { position: absolute; top: 2px; right: 2px; width: 25px; min-height: 25px; padding: 0; border-radius: 50%; font-size: 17px; line-height: 1; background: #fffdf9eb; color: #766f78; }
@@ -179,6 +179,10 @@ input[type=range] { width: 100%; }
 .editor-canvas > img { position: absolute; pointer-events: none; max-width: none; }
 .editor-zoom { display: flex; align-items: center; gap: 12px; font-size: 12px; margin-bottom: 10px; }
 .editor-zoom input { flex: 1; }
+.background-fill, .background-fill label { display: flex; align-items: center; gap: 7px; }
+.background-fill label { font-size: 12px; color: var(--ink); }
+.background-fill input[type=color] { flex: none; width: 36px; height: 28px; padding: 2px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); }
+.background-fill input[type=color]:disabled { opacity: .4; }
 .editor-actions { display: flex; flex-wrap: wrap; gap: 7px; margin: 14px 0; }
 .editor-actions button { font-size: 11px; }
 @media(max-width:900px) {

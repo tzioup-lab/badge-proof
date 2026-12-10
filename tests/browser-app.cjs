@@ -103,15 +103,20 @@ async function restore(page, file) {
     await page.locator("#zoom-number").fill("141");
     await page.locator("#x-number").fill("3.5");
     await page.locator("#edit-design").click(); await ready(page);
+    await page.locator("#editor-fill-background").check();
+    await page.locator("#editor-background-colour").fill("#112233");
     await page.locator("#editor-save-framing").click(); await ready(page);
     await page.locator("#close-editor").click();
     await page.locator(".slot").nth(1).click(); await page.locator(".asset").click();
     assert.equal(await page.locator("#zoom-number").inputValue(), "141");
+    assert.equal(await page.locator("#background-colour").inputValue(), "#112233");
     await checkGuidance(page, artifacts);
     const firstBackup = path.join(temp, "first.badgeproof");
     let saved = await backup(page, firstBackup);
     assert.equal(hash(Buffer.from(saved.designs[0].original, "base64")), hash(imageBytes));
     assert.equal(saved.designs[0].framings["58"].zoom, 1.41);
+    assert.equal(saved.designs[0].framings["58"].background, "#112233");
+    assert.deepEqual(saved.preferences.layouts["58"].filter(Boolean).map(placement => placement.background), ["#112233", "#112233"]);
     // The installed app may remain open across browser lifecycle changes.
     // Reproduce the exact stale handle, then exercise the user-facing editor
     // and backup paths without reloading or replacing the board.
@@ -169,7 +174,7 @@ async function restore(page, file) {
       assert.equal(await legacyPage.locator(".asset").count(), 1);
       const upgraded = await backup(legacyPage, path.join(temp, "schema-upgrade.badgeproof"));
       assert.equal(upgraded.designs[0].original, saved.designs[0].original);
-      assert.deepEqual(upgraded.designs[0].framings, saved.designs[0].framings);
+      assert.deepEqual(upgraded.designs[0].framings, {"58": {zoom: 1.41, x: 3.5, y: 0}});
       await legacy.close();
     }
 
@@ -188,8 +193,14 @@ async function restore(page, file) {
     await restore(restoredPage, fullBackup);
     assert.equal(await restoredPage.locator(".asset").count(), 2);
     assert.match(await restoredPage.locator("#page-count").innerText(), /1 \/ 2/);
+    await restoredPage.locator("#preset").selectOption("58");
+    assert.equal(await restoredPage.locator("#fill-background").isChecked(), true);
+    assert.equal(await restoredPage.locator("#background-colour").inputValue(), "#112233");
+    await restoredPage.locator("#preset").selectOption("25");
     const roundtrip = await backup(restoredPage, path.join(temp, "roundtrip.badgeproof"));
     assert.deepEqual(roundtrip.designs.map(d => d.id).sort(), saved.designs.map(d => d.id).sort());
+    assert.deepEqual(roundtrip.preferences.layouts["58"], saved.preferences.layouts["58"]);
+    assert.equal(roundtrip.designs.find(design => design.id === hash(imageBytes)).framings["58"].background, "#112233");
     for (const design of roundtrip.designs) assert.equal(hash(Buffer.from(design.original, "base64")), design.id);
     const corrupt = path.join(temp, "corrupt.badgeproof");
     const broken = fs.readFileSync(fullBackup);

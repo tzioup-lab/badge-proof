@@ -1,6 +1,12 @@
 # Verification baseline
 
-Last reconciled 2026-12-04 (Europe/Paris). [Current status and next steps](STATUS.md) distinguishes shipped work from manual acceptance. The earlier local-tool evidence below remains relevant to its shared composer.
+Last reconciled 2026-12-10 (Europe/Paris). [Current status and next steps](STATUS.md) distinguishes shipped work from manual acceptance. The earlier local-tool evidence below remains relevant to its shared composer.
+
+## Background fill v0.4.0 (10 December 2026)
+
+- `tests/print-settings.cjs` uses a scaled-down synthetic design. Pixel checks on the exported PDF and direct-print raster confirm that the artwork is retained, the exposed wrap is filled, and the sheet stays white outside the cut circle.
+- `tests/saved-framing.cjs` covers saved colour by badge size, batch reuse, one-off overrides, removal across copies and rejection of invalid colours in the disk-backed app. `tests/browser-app.cjs` covers placement and saved-framing colours through portable backup/restore, with original hashes and legacy framing preserved.
+- [PR #12](https://github.com/tzioup-lab/badge-proof/pull/12) merged as `c71ba40`. [Chromium, Firefox and WebKit checks on main](https://github.com/tzioup-lab/badge-proof/actions/runs/48638355810) passed. [GitHub Pages](https://github.com/tzioup-lab/badge-proof/actions/runs/48638627785) published that commit. The live header showed v0.4.0 and the live service worker reported `0.4.0-eeb7f74c5cdc`. The user confirmed the feature worked in the hosted app.
 
 ## Closed-library regression (4 December 2026)
 

@@ -97,7 +97,7 @@ export function startAutomaticBackups({library, getLanguage, capture, canRun}) {
     set($("automatic-backup-status"), status ? text(status) : "");
     for (const control of [choose, reconnect, now, enable]) control.disabled = working;
     now.disabled = working || !canRun();
-    enable.checked = !!settings?.enabled;
+    if (!working) enable.checked = !!settings?.enabled;
   }
 
   async function setSettings(next) {

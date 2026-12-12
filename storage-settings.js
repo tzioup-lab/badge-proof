@@ -77,7 +77,7 @@ export function startStorageSettings({library, getLanguage, importDesign, onImpo
     sync.hidden = !handle || paused;
     disconnect.hidden = !handle;
     for (const control of [pick, reconnect, sync, disconnect, incoming, folderInput]) control.disabled = running;
-    incoming.checked = !!settings?.incoming;
+    if (!running) incoming.checked = !!settings?.incoming;
     showText($("library-folder-status"), message ? message.map(([key, values]) => text(key, values)).join(" ") : "");
   }
 

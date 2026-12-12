@@ -10,6 +10,7 @@ const browserType = require("playwright")[engine];
 const {PDFDocument} = require("../vendor/pdf-lib.min.js");
 const checkGuidance = require("./guidance.cjs");
 const checkBoardEdits = require("./board-edits.cjs");
+const checkWorkspace = require("./workspace.cjs");
 
 const root = path.resolve(__dirname, "..");
 const archiveModule = import("data:text/javascript;base64," + fs.readFileSync(path.join(root, "archive.js")).toString("base64"));
@@ -403,6 +404,9 @@ async function restore(page, file) {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     await page.screenshot({path: path.join(artifacts, "browser-app-mobile.png")});
     assert.deepEqual(errors, []);
+    await offline(false);
+    current = path.join(temp, "site-v1");
+    await checkWorkspace(browser, base, artifacts);
     console.log("PASS: browser library, framing, backup/restore and corrupt rejection; offline PDF/print; CORS guidance; two-version deferred update, active-print guard, multi-window preservation, corrupt-update rollback; mobile layout; zero artwork uploads.");
   } catch (error) {
     if (page) await page.screenshot({path: path.join(artifacts, "browser-app-failure.png")}).catch(() => {});

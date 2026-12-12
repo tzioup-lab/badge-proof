@@ -107,7 +107,7 @@ python3 -m http.server 8080 --directory dist
 
 The static build contains an explicit asset allowlist: no local library, Python server, private artwork, test fixtures or developer files are published. Successful main-branch checks trigger the GitHub Pages workflow.
 
-For current delivery state, decisions and next steps, start with [Status and next steps](docs/STATUS.md). See also [browser distribution decisions](docs/BROWSER-DISTRIBUTION.md) and [verification evidence and remaining checks](docs/VERIFICATION.md). Actual Safari Dock / Windows installation and physical printing remain separate acceptance checks.
+For user-facing changes by version, see the [changelog](CHANGELOG.md). For current delivery state, release steps and decisions, start with [Status and next steps](docs/STATUS.md). See also [browser distribution decisions](docs/BROWSER-DISTRIBUTION.md) and [verification evidence and remaining checks](docs/VERIFICATION.md). Actual Safari Dock / Windows installation and physical printing remain separate acceptance checks.
 
 ## Dependencies and origin
 

@@ -16,6 +16,7 @@ jobs:
           cache: npm
       - run: python bootstrap.py --check --offline
       - run: python bootstrap_check.py
+      - run: python -m unittest discover -s tests -p test_release.py
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm test

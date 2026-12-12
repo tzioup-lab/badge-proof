@@ -13,8 +13,15 @@
 <body>
 <div id="app">
 <header class="app-header">
-  <div><span class="brand">BADGE PROOF · <span id="app-version"></span></span><h1 data-t="title">Composer une planche</h1></div>
-  <div class="header-actions"><button id="install-app" class="secondary" data-t="installApp" hidden>Installer l’application</button><button id="start-walkthrough" class="secondary">Visite guidée</button><button id="help" class="secondary" data-t="help">Aide</button><label class="language"><span data-t="language">Langue</span><select id="language"><option value="fr">Français</option><option value="en">English</option></select></label></div>
+  <div class="workspace-app-bar">
+    <div class="workspace-title"><span class="brand">BADGE PROOF · <span id="app-version"></span></span><h1 data-t="title">Composer une planche</h1></div>
+    <div class="header-actions"><button id="install-app" class="secondary" data-t="installApp" hidden>Installer l’application</button><button id="start-walkthrough" class="secondary">Visite guidée</button><button id="help" class="secondary" data-t="help">Aide</button><label class="language"><span data-t="language">Langue</span><select id="language"><option value="fr">Français</option><option value="en">English</option></select></label></div>
+  </div>
+  <div class="sheet-toolbar" inert>
+    <div class="format-control"><label for="preset" data-t="badgeSize">Taille du badge</label><select id="preset"><option value="25">25 mm</option><option value="32">32 mm</option><option value="58">58 mm</option></select><span id="preset-detail" class="hint"></span></div>
+    <nav class="page-navigation" aria-label="Pages"><button id="previous-page" aria-label="Page précédente">‹</button><span id="page-count"></span><button id="next-page" aria-label="Page suivante">›</button><button id="add-page" class="text-button" data-t="addPage">Ajouter une page</button></nav>
+    <div class="export-actions"><button id="export" class="secondary"><span class="pdf-label" data-t="savePdf">Enregistrer le PDF</span><span class="pdf-label-short" aria-hidden="true">PDF</span></button><button id="print" class="primary" data-t="print">Imprimer</button></div>
+  </div>
 </header>
 <p id="storage-error" class="fatal-error" role="alert" hidden></p>
 <section id="update-banner" class="update-banner" role="status" hidden><p id="update-text" data-t="updateReady">Une nouvelle version est prête.</p><button id="apply-update" class="primary" data-t="applyUpdate">Recharger avec la nouvelle version</button><button id="dismiss-update" class="secondary" data-t="later">Plus tard</button></section>
@@ -43,25 +50,20 @@
     </div>
   </details>
   <section class="workspace">
-    <div class="sheet-toolbar">
-      <div class="format-control"><label for="preset" data-t="badgeSize">Taille du badge</label><select id="preset"><option value="25">25 mm</option><option value="32">32 mm</option><option value="58">58 mm</option></select><span id="preset-detail" class="hint"></span></div>
-      <div class="export-actions"><button id="export" class="secondary" data-t="savePdf">Enregistrer le PDF</button><button id="print" class="primary" data-t="print">Imprimer</button></div>
-    </div>
     <div id="status" class="status" role="status" aria-live="polite"></div>
     <p id="sheet-quality" class="hint sheet-quality" aria-live="polite"></p>
     <div class="composition">
       <div class="preview-panel">
-        <div class="board-controls"><div class="preview-toolbar"><span id="sheet-count"></span><label><input type="checkbox" id="zones" checked><span data-t="showZones">Afficher les zones</span></label></div>
-        <nav class="page-navigation" aria-label="Pages"><button id="previous-page" aria-label="Page précédente">‹</button><span id="page-count"></span><button id="next-page" aria-label="Page suivante">›</button><button id="add-page" class="text-button" data-t="addPage">Ajouter une page</button></nav></div>
+        <div class="board-controls"><div class="preview-toolbar"><span id="sheet-count"></span><label><input type="checkbox" id="zones" checked><span data-t="showZones">Afficher les zones</span></label></div></div>
         <div id="sheet" class="sheet"><span class="paper-label">A4 · 210 × 297 mm</span><div class="scale"><span>50 mm</span></div></div>
-        <div class="sheet-footer"><span id="legend" class="hint"></span><button id="clear" class="text-button" data-t="clear">Vider cette planche</button></div>
+        <div class="sheet-footer"><span id="legend" class="hint"></span><button id="clear" class="text-button danger" data-t="clear">Vider cette planche</button></div>
       </div>
       <aside class="inspector">
         <div class="inspector-heading"><span class="selection-dot"></span><h2 id="selected-title"></h2></div>
         <p id="inspector-empty" class="hint" data-t="selectHint">Choisissez un visuel dans la bibliothèque pour ce cercle.</p>
         <div id="placement-controls" class="controls" hidden>
           <label><span data-t="selectedFile">Visuel</span><select id="assignment"></select></label>
-          <button id="edit-design" class="secondary" data-t="cropEditor">Cadrer et vérifier</button>
+          <button id="edit-design" class="secondary editing-command" data-t="cropEditor">Cadrer et vérifier</button>
           <label><span data-t="zoom">Taille</span><div class="range-row"><input id="zoom" type="range" min="0.000001" max="200" step="any" value="100"><span class="number-unit"><input id="zoom-number" type="number" min="0.000001" max="200" step="any" value="100" aria-label="Taille en pourcentage">%</span></div></label>
           <div class="offsets">
             <label><span data-t="horizontal">Horizontal</span><span class="number-unit"><input id="x-number" type="number" min="-70" max="70" step=".5" value="0" aria-label="Position horizontale">mm</span></label>

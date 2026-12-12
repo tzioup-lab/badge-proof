@@ -495,6 +495,7 @@ function renderSheet() {
 
 function render() {
   $("main").inert = busy || storageFailed;
+  $(".sheet-toolbar").inert = busy || storageFailed;
   $("#language").disabled = busy;
   document.documentElement.lang = language;
   document.title = t("title");
@@ -571,6 +572,7 @@ function render() {
     $("#resolution").classList.toggle("warning", description.quality.ppi !== null && description.quality.ppi < 300);
     for (const input of document.querySelectorAll("[data-size-tag]")) input.checked = !!asset.sizes?.includes(input.value);
   }
+  $("#export").setAttribute("aria-label", t("savePdf"));
   for (const key of ["export", "proof", "print"]) $("#" + key).disabled = busy || !occupied;
   $("#clear").disabled = !occupied;
   renderLibrary();
@@ -1237,6 +1239,11 @@ async function loadLibrary() {
   status(missing ? t("libraryMissing") : failed.length ? t("failure") + " " + failed.join(" · ") : "", missing || failed.length > 0);
   $("#library-disclosure").open = window.innerWidth > 900 || assets.length === 0;
 }
+
+const header = $(".app-header");
+new ResizeObserver(() => {
+  document.documentElement.style.setProperty("--workspace-toolbar-height", header.offsetHeight + "px");
+}).observe(header);
 
 guidance = startGuidance({getLanguage: () => language, getPreset: preset});
 $("#drop-zone").addEventListener("keydown", event => {

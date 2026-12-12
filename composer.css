@@ -233,3 +233,67 @@ html:has(#walkthrough[open]) { scroll-padding-bottom: var(--tour-clearance, 0px)
   .page-navigation .text-button { min-height: 28px; }
   .status { margin-bottom: 6px; }
 }
+
+/* Workspace commands stay in reach while the sheet and library scroll. */
+:root { scroll-padding-top: calc(var(--workspace-toolbar-height, 96px) + 10px); }
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: block;
+  padding: 8px clamp(12px, 2vw, 28px) 9px;
+  box-shadow: 0 2px 6px #27242c12;
+}
+.workspace-app-bar, .sheet-toolbar { width: min(100%, 1600px); margin-inline: auto; }
+.workspace-app-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.workspace-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
+.workspace-title .brand { margin: 0; }
+.workspace-title h1 { font-size: clamp(16px, 2.2vw, 22px); }
+.header-actions { width: auto; }
+.header-actions button { min-height: 34px; padding-block: 4px; }
+.sheet-toolbar {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 6px 16px;
+  margin-top: 6px;
+  margin-bottom: 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.sheet-toolbar :is(button, select) { min-height: 36px; padding-block: 4px; }
+.sheet-toolbar .export-actions { width: auto; }
+.sheet-toolbar .pdf-label-short { display: none; }
+.sheet-toolbar .page-navigation > button:not(.text-button) { min-width: 34px; min-height: 36px; font-size: 15px; }
+.sheet-toolbar .page-navigation { flex-wrap: wrap; }
+.sheet-toolbar .page-navigation span { white-space: nowrap; }
+.sheet-toolbar #add-page { margin-left: 5px; }
+#drop-zone { border-color: #9d89bf; background: #f5f0fb; }
+#drop-zone:hover, #drop-zone.over, .editing-command { background: var(--accent-soft); }
+.editing-command { border-color: #cbbfe0; color: var(--accent); }
+@media (min-width: 901px) {
+  .library-panel {
+    top: calc(var(--workspace-toolbar-height, 96px) + 12px);
+    max-height: calc(100dvh - var(--workspace-toolbar-height, 96px) - 24px);
+  }
+  .library-body { max-height: calc(100dvh - var(--workspace-toolbar-height, 96px) - 90px); }
+}
+@media (max-width: 900px) {
+  .format-control .hint { display: none; }
+}
+@media (max-width: 620px) {
+  .workspace-app-bar { flex-wrap: wrap; gap: 5px; }
+  .workspace-title h1,
+  .sheet-toolbar .format-control > label,
+  .sheet-toolbar .pdf-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .sheet-toolbar .pdf-label-short { display: inline; }
+  .sheet-toolbar { grid-template-columns: auto minmax(0, 1fr); gap: 5px 10px; }
+  .sheet-toolbar .export-actions { grid-column: 2; grid-row: 1; justify-self: end; }
+  .sheet-toolbar .export-actions button { min-height: 40px; }
+  .sheet-toolbar .page-navigation { grid-column: 1 / -1; justify-content: start; }
+  .sheet-toolbar .page-navigation > button:not(.text-button) { min-width: 36px; }
+}

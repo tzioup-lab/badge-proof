@@ -41,12 +41,19 @@
       <form id="url-form"><label><span class="sr-only" data-t="urlLabel">Lien direct vers une image ou un PDF</span><input id="design-url" type="url" required placeholder="https://…"></label><button class="secondary" data-t="importUrl">Importer</button></form>
       <p class="hint" data-t="urlHelp">Utilisez le lien direct vers le fichier image ou PDF.</p>
     </details>
-    <label class="search-label"><span class="sr-only" data-t="search">Rechercher un visuel</span><input id="search" type="search" placeholder="Rechercher un visuel"></label>
-    <label class="filter-label"><span class="sr-only" data-t="filterSize">Filtrer par taille</span><select id="size-filter"></select></label>
-    <p class="hint library-instruction" data-t="libraryHelp">Glissez un visuel vers un cercle, ou sélectionnez un cercle puis cliquez sur un visuel.</p>
-    <div id="assets" class="assets"></div>
-    <p id="library-empty" class="empty-library" data-t="emptyLibrary">Ajoutez vos premiers visuels. Vous les retrouverez ici lors de votre prochaine visite.</p>
-    <div class="batch-controls"><p id="batch-total" class="hint"></p><button id="build-batch" class="secondary" data-t="buildBatch">Composer ces quantités</button><p class="hint" data-t="batchHelp">Remplace la planche de ce format. Des pages sont ajoutées si nécessaire.</p></div>
+    <button id="expand-gallery" class="secondary" type="button" aria-haspopup="dialog" aria-controls="library-gallery" data-t="expandGallery">Agrandir la galerie</button>
+    <div id="library-browsing-home">
+      <div id="library-browsing" class="library-browsing">
+        <div class="library-filters">
+          <label class="search-label"><span class="sr-only" data-t="search">Rechercher un visuel</span><input id="search" type="search" placeholder="Rechercher un visuel"></label>
+          <label class="filter-label"><span class="sr-only" data-t="filterSize">Filtrer par taille</span><select id="size-filter"></select></label>
+        </div>
+        <p class="hint library-instruction" data-t="libraryHelp">Glissez un visuel vers un cercle, ou sélectionnez un cercle puis cliquez sur un visuel.</p>
+        <div id="assets" class="assets"></div>
+        <p id="library-empty" class="empty-library" data-t="emptyLibrary">Ajoutez vos premiers visuels. Vous les retrouverez ici lors de votre prochaine visite.</p>
+        <div class="batch-controls"><p id="batch-total" class="hint"></p><button id="build-batch" class="secondary" data-t="buildBatch">Composer ces quantités</button><p class="hint" data-t="batchHelp">Remplace la planche de ce format. Des pages sont ajoutées si nécessaire.</p></div>
+      </div>
+    </div>
     </div>
   </details>
   <section class="workspace">
@@ -87,6 +94,11 @@
   </section>
 </main>
 </div>
+<dialog id="library-gallery" aria-labelledby="gallery-title" aria-describedby="gallery-placement">
+  <div class="editor-header"><h2 id="gallery-title" data-t="galleryTitle">Galerie des visuels</h2><button id="close-gallery" class="text-button" type="button" data-t="close">Fermer</button></div>
+  <p id="gallery-placement" class="hint"></p>
+  <div id="library-gallery-content"></div>
+</dialog>
 <dialog id="design-editor">
   <div class="editor-header"><h2 data-t="cropEditor">Cadrer et vérifier</h2><button id="close-editor" class="text-button" data-t="close">Fermer</button></div>
   <p class="hint" data-t="dragCrop">Glissez l’image pour déplacer le cadrage. Vérifiez le texte dans le cercle intérieur.</p>

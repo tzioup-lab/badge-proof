@@ -24,6 +24,9 @@ const translations = {
   title: ["Composer une planche", "Compose a print sheet"],
   language: ["Langue", "Language"],
   library: ["Bibliothèque", "Library"],
+  expandGallery: ["Agrandir la galerie", "Expand gallery"],
+  galleryTitle: ["Galerie des visuels", "Design gallery"],
+  galleryPlacement: ["Choisissez un visuel pour l’emplacement {slot} de la page {page}.", "Choose a design for slot {slot} on page {page}."],
   librarySaved: ["Vos visuels sont enregistrés sur cet ordinateur.", "Your designs are saved on this computer."],
   browserLibrary: ["Enregistrés dans ce navigateur, sur cet appareil. Aucun visuel n’est envoyé au site.", "Saved in this browser on this device. Artwork is not uploaded to the site."],
   help: ["Aide", "Help"],
@@ -328,7 +331,10 @@ function renderLibrary() {
       preview.append(image);
       button.append(preview, label);
     } else button.append(image, label);
-    button.onclick = () => placeAsset(asset.id);
+    button.onclick = () => {
+      placeAsset(asset.id);
+      if ($("#library-gallery").open) $("#library-gallery").close();
+    };
     button.ondragstart = event => {
       event.dataTransfer.setData("application/x-badge-asset", asset.id);
       event.dataTransfer.setData("text/plain", asset.name);
@@ -496,6 +502,7 @@ function renderSheet() {
 function render() {
   $("main").inert = busy || storageFailed;
   $(".sheet-toolbar").inert = busy || storageFailed;
+  $("#library-gallery-content").inert = busy || storageFailed;
   $("#language").disabled = busy;
   document.documentElement.lang = language;
   document.title = t("title");
@@ -545,7 +552,9 @@ function render() {
   $("#legend").textContent = language === "fr"
     ? "Zone sûre " + format.safe + " mm · Face " + format.face + " mm · Découpe " + format.cut + " mm"
     : "Safe " + format.safe + " mm · Face " + format.face + " mm · Cut " + format.cut + " mm";
-  $("#selected-title").textContent = t("slot") + " " + (selected % format.centers.length + 1);
+  const selectedSlot = selected % format.centers.length + 1;
+  $("#selected-title").textContent = t("slot") + " " + selectedSlot;
+  $("#gallery-placement").textContent = t("galleryPlacement").replace("{slot}", selectedSlot).replace("{page}", pageIndex + 1);
   $("#placement-controls").hidden = !asset;
   $("#inspector-empty").hidden = !!asset;
   const assignment = $("#assignment");
@@ -1120,6 +1129,20 @@ $("#preset").onchange = event => {
 $("#files").onchange = event => importFiles(event.target.files);
 $("#search").oninput = renderLibrary;
 $("#size-filter").onchange = renderLibrary;
+const gallery = $("#library-gallery");
+const libraryBrowsing = $("#library-browsing");
+let sidebarScroll = 0;
+$("#expand-gallery").onclick = () => {
+  sidebarScroll = $("#assets").scrollTop;
+  $("#library-gallery-content").append(libraryBrowsing);
+  gallery.showModal();
+  $("#search").focus();
+};
+$("#close-gallery").onclick = () => gallery.close();
+gallery.addEventListener("close", () => {
+  $("#library-browsing-home").append(libraryBrowsing);
+  $("#assets").scrollTop = sidebarScroll;
+});
 $("#drop-zone").ondragover = event => {
   event.preventDefault();
   event.dataTransfer.dropEffect = "copy";

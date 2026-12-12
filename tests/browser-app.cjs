@@ -9,6 +9,7 @@ const engine = process.env.BADGE_PROOF_ENGINE || "chromium";
 const browserType = require("playwright")[engine];
 const {PDFDocument} = require("../vendor/pdf-lib.min.js");
 const checkGuidance = require("./guidance.cjs");
+const checkBoardEdits = require("./board-edits.cjs");
 
 const root = path.resolve(__dirname, "..");
 const archiveModule = import("data:text/javascript;base64," + fs.readFileSync(path.join(root, "archive.js")).toString("base64"));
@@ -71,6 +72,7 @@ async function restore(page, file) {
   const browser = await browserType.launch({channel: engine === "chromium" ? process.env.BADGE_PROOF_BROWSER || undefined : undefined, headless: true});
   let page;
   try {
+    await checkBoardEdits(browser, base, ready);
     const context = await browser.newContext({viewport: {width: 1440, height: 1000}, acceptDownloads: true});
     // WebKit's protocol offline toggle can abort cache-served navigations with
     // an internal error. Cutting the origin's actual socket tests the same

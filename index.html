@@ -65,7 +65,9 @@
     <p id="sheet-quality" class="hint sheet-quality" aria-live="polite"></p>
     <div class="composition">
       <div class="preview-panel">
-        <div class="board-controls"><div class="preview-toolbar"><span id="sheet-count"></span><label><input type="checkbox" id="zones" checked><span data-t="showZones">Afficher les zones</span></label></div></div>
+        <div class="board-controls"><div class="preview-toolbar"><span id="sheet-count"></span><label><input type="checkbox" id="zones" checked><span data-t="showZones">Afficher les zones</span></label></div>
+        <div class="board-history"><button id="undo-board" class="secondary" data-board-history="undo" data-t="undo" aria-keyshortcuts="Control+Z Meta+Z" disabled>Annuler</button><button id="redo-board" class="secondary" data-board-history="redo" data-t="redo" aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Shift+Z" disabled>Rétablir</button></div>
+        </div>
         <div id="sheet" class="sheet"><span class="paper-label">A4 · 210 × 297 mm</span><div class="scale"><span>50 mm</span></div></div>
         <div class="sheet-footer"><span id="legend" class="hint"></span><button id="clear" class="text-button danger" data-t="clear">Vider cette planche</button></div>
       </div>
@@ -106,6 +108,7 @@
 </dialog>
 <dialog id="design-editor">
   <div class="editor-header"><h2 data-t="cropEditor">Cadrer et vérifier</h2><button id="close-editor" class="text-button" data-t="close">Fermer</button></div>
+  <div class="board-history editor-history"><button id="undo-editor" class="secondary" data-board-history="undo" data-t="undo" aria-keyshortcuts="Control+Z Meta+Z" disabled>Annuler</button><button id="redo-editor" class="secondary" data-board-history="redo" data-t="redo" aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Shift+Z" disabled>Rétablir</button></div>
   <p class="hint" data-t="dragCrop">Glissez l’image pour déplacer le cadrage. Vérifiez le texte dans le cercle intérieur.</p>
   <div id="editor-canvas" class="editor-canvas"></div>
   <label class="editor-zoom"><span data-t="zoom">Taille</span><input id="editor-zoom" type="range" min="0.000001" max="200" step="any"><span id="editor-zoom-value"></span></label>

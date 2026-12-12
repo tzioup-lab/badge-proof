@@ -15,6 +15,9 @@ const {
 const MM = 72 / 25.4;
 const $ = selector => document.querySelector(selector);
 const assets = [];
+const BOARD_HISTORY_LIMIT = 30;
+const boardHistories = new Map();
+let pendingBoardEdit = null;
 let library;
 let storageFailed = false;
 let printing = false;
@@ -153,6 +156,8 @@ const translations = {
   copies: ["Exemplaires", "Copies"],
   buildBatch: ["Composer ces quantités", "Compose these quantities"],
   batchHelp: ["Remplace la planche de ce format. Des pages sont ajoutées si nécessaire.", "Replaces this size’s sheet. Extra pages are added as needed."],
+  undo: ["Annuler", "Undo"],
+  redo: ["Rétablir", "Redo"],
   addPage: ["Ajouter une page", "Add page"],
   cropEditor: ["Cadrer et vérifier", "Crop and check"],
   close: ["Fermer", "Close"],
@@ -224,6 +229,92 @@ function saveLayout() {
   }
 }
 
+function boardHistory() {
+  if (!boardHistories.has(presetId)) boardHistories.set(presetId, {undo: [], redo: []});
+  return boardHistories.get(presetId);
+}
+
+function boardSnapshot() {
+  // Placement records are replaced when edited, so snapshots can share unchanged records.
+  return {placements: slots().slice(), selected, pageIndex};
+}
+
+function samePlacement(first, second) {
+  return first === second || Boolean(first && second &&
+    first.assetId === second.assetId && first.x === second.x && first.y === second.y &&
+    first.zoom === second.zoom && first.background === second.background);
+}
+
+function recordBoardEdit(before) {
+  const current = slots();
+  if (current.length === before.placements.length &&
+      current.every((placement, index) => samePlacement(placement, before.placements[index]))) return;
+  const history = boardHistory();
+  history.undo.push(before);
+  if (history.undo.length > BOARD_HISTORY_LIMIT) history.undo.shift();
+  history.redo.length = 0;
+}
+
+function renderBoardHistory() {
+  const {undo, redo} = boardHistory();
+  for (const button of document.querySelectorAll("[data-board-history]")) {
+    button.disabled = busy || storageFailed || (button.dataset.boardHistory === "undo"
+      ? !undo.length && !pendingBoardEdit
+      : !redo.length || Boolean(pendingBoardEdit));
+  }
+}
+
+function finishBoardEdit() {
+  if (!pendingBoardEdit) return;
+  const {before} = pendingBoardEdit;
+  pendingBoardEdit = null;
+  recordBoardEdit(before);
+  renderBoardHistory();
+}
+
+function beginBoardEdit(control) {
+  if (pendingBoardEdit?.control === control) return;
+  finishBoardEdit();
+  pendingBoardEdit = {control, before: boardSnapshot()};
+  renderBoardHistory();
+}
+
+function changeBoard(edit) {
+  finishBoardEdit();
+  const before = boardSnapshot();
+  edit();
+  recordBoardEdit(before);
+  saveLayout();
+  render();
+}
+
+function stepBoardHistory(direction) {
+  if (busy || storageFailed || printing || cropDrag) return false;
+  finishBoardEdit();
+  const history = boardHistory();
+  const snapshot = history[direction].pop();
+  if (!snapshot) return false;
+  history[direction === "undo" ? "redo" : "undo"].push(boardSnapshot());
+  layouts[presetId] = snapshot.placements.slice();
+  ({selected, pageIndex} = snapshot);
+  status("");
+  saveLayout();
+  render();
+  return true;
+}
+
+function isEditingField(target) {
+  return target instanceof Element && Boolean(target.closest(
+    "input:not([type=checkbox], [type=radio], [type=range], [type=color]), textarea, select, [contenteditable]:not([contenteditable=false])",
+  ));
+}
+
+function selectSlot(index) {
+  finishBoardEdit();
+  selected = index;
+  render();
+}
+
 function quantityFor(id) {
   return quantities[presetId]?.[id] || 0;
 }
@@ -293,10 +384,10 @@ async function work(message, task) {
 
 function placeAsset(id, index = selected) {
   if (!assets.some(asset => asset.id === id)) return;
-  slots()[index] = stateFor(id);
-  selected = index;
-  saveLayout();
-  render();
+  changeBoard(() => {
+    slots()[index] = stateFor(id);
+    selected = index;
+  });
 }
 
 function renderLibrary() {
@@ -417,6 +508,7 @@ function renderLibrary() {
 
 function renderSheet() {
   const format = preset();
+  const restoreFocus = document.activeElement?.classList.contains("slot");
   $("#sheet").querySelectorAll(".slot").forEach(node => node.remove());
   const capacity = format.centers.length;
   const offset = pageIndex * capacity;
@@ -434,15 +526,11 @@ function renderSheet() {
     node.setAttribute("aria-label", t("slot") + " " + (index + 1));
     node.tabIndex = 0;
     node.draggable = !!placement;
-    node.onclick = () => {
-      selected = index;
-      render();
-    };
+    node.onclick = () => selectSlot(index);
     node.onkeydown = event => {
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
-        selected = index;
-        render();
+        selectSlot(index);
       }
     };
     node.ondragstart = event => {
@@ -460,16 +548,16 @@ function renderSheet() {
       event.stopPropagation();
       node.classList.remove("over");
       if (busy) return;
-      selected = index;
       if (event.dataTransfer.files.length) {
         await importFiles(event.dataTransfer.files, index);
         return;
       }
       const from = event.dataTransfer.getData("application/x-badge-slot");
       if (from !== "" && Number.isInteger(Number(from)) && Number(from) < slots().length && Number(from) >= 0) {
-        [slots()[Number(from)], slots()[index]] = [slots()[index], slots()[Number(from)]];
-        saveLayout();
-        render();
+        changeBoard(() => {
+          [slots()[Number(from)], slots()[index]] = [slots()[index], slots()[Number(from)]];
+          selected = index;
+        });
       } else {
         placeAsset(event.dataTransfer.getData("application/x-badge-asset"), index);
       }
@@ -501,6 +589,7 @@ function renderSheet() {
     }
     $("#sheet").append(node);
   });
+  if (restoreFocus) $("#sheet .slot.selected")?.focus({preventScroll: true});
   const [left, right, bottom] = format.scaleBar;
   const scale = $("#sheet .scale");
   scale.style.left = left / 210 * 100 + "%";
@@ -594,6 +683,7 @@ function render() {
   $("#export").setAttribute("aria-label", t("savePdf"));
   for (const key of ["export", "proof", "print"]) $("#" + key).disabled = busy || !occupied;
   $("#clear").disabled = !occupied;
+  renderBoardHistory();
   renderLibrary();
   renderBatchSummary();
   renderSheet();
@@ -697,6 +787,8 @@ function thumbnail(asset) {
 
 async function importFiles(files, target = null) {
   await work(t("adding"), async () => {
+    finishBoardEdit();
+    const before = boardSnapshot();
     let added = 0;
     let next = target;
     const failures = [];
@@ -733,6 +825,7 @@ async function importFiles(files, target = null) {
         failures.push(file.name + " · " + error.message);
       }
     }
+    recordBoardEdit(before);
     saveLayout();
     status(added + " " + t("added") + (failures.length ? " " + failures.join(" · ") : ""), failures.length > 0);
     $("#files").value = "";
@@ -742,6 +835,13 @@ async function importFiles(files, target = null) {
 async function removeDesign(id) {
   await work(t("deleteLabel"), async () => {
     await request("/api/library/" + id, {method: "DELETE"});
+    finishBoardEdit();
+    for (const [size, history] of boardHistories) {
+      if (layouts[size]?.some(placement => placement?.assetId === id) ||
+          [...history.undo, ...history.redo].some(snapshot => snapshot.placements.some(placement => placement?.assetId === id))) {
+        boardHistories.delete(size);
+      }
+    }
     const index = assets.findIndex(asset => asset.id === id);
     if (index >= 0) {
       const [removed] = assets.splice(index, 1);
@@ -902,15 +1002,15 @@ function buildBatch() {
     for (let index = 0; index < quantityFor(asset.id); index++) result.push({...placement});
   }
   if (!result.length) return;
-  layouts[presetId] = result;
-  selected = pageIndex = 0;
-  slots();
-  saveLayout();
-  status("");
-  render();
+  changeBoard(() => {
+    layouts[presetId] = result;
+    selected = pageIndex = 0;
+    status("");
+  });
 }
 
 function changePage(index) {
+  finishBoardEdit();
   pageIndex = Math.max(0, Math.min(pageCount() - 1, index));
   selected = pageIndex * preset().centers.length;
   render();
@@ -921,9 +1021,8 @@ function reduceTo300() {
   const asset = assetFor(placement);
   if (!asset) return;
   const {ppi} = placementQuality(asset, placement);
-  if (ppi !== null && ppi < 300) placement.zoom = Math.max(.00000001, placement.zoom * ppi / 301);
-  saveLayout();
-  render();
+  if (ppi === null || ppi >= 300) return;
+  changeBoard(() => {slots()[selected] = {...placement, zoom: Math.max(.00000001, placement.zoom * ppi / 301)};});
 }
 
 function renderBackgroundControl(checkbox, picker, placement) {
@@ -1009,45 +1108,66 @@ async function openEditor() {
 $("#build-batch").onclick = buildBatch;
 $("#previous-page").onclick = () => changePage(pageIndex - 1);
 $("#next-page").onclick = () => changePage(pageIndex + 1);
-$("#add-page").onclick = () => {
+$("#add-page").onclick = () => changeBoard(() => {
   layouts[presetId].push(...Array.from({length: preset().centers.length}, () => null));
-  saveLayout();
-  changePage(pageCount() - 1);
-};
+  pageIndex = pageCount() - 1;
+  selected = pageIndex * preset().centers.length;
+});
+for (const button of document.querySelectorAll("[data-board-history]")) {
+  button.onclick = () => stepBoardHistory(button.dataset.boardHistory);
+}
+document.addEventListener("keydown", event => {
+  if (event.defaultPrevented || event.isComposing || event.altKey || !(event.metaKey || event.ctrlKey) || isEditingField(event.target)) return;
+  if (document.querySelector("dialog:modal:not(#design-editor)")) return;
+  const key = event.key.toLowerCase();
+  const direction = key === "z" ? (event.shiftKey ? "redo" : "undo") : key === "y" && event.ctrlKey ? "redo" : null;
+  if (direction && stepBoardHistory(direction)) event.preventDefault();
+});
 $("#quality-fit").onclick = reduceTo300;
 $("#edit-design").onclick = openEditor;
 $("#close-editor").onclick = () => $("#design-editor").close();
 $("#editor-fit").onclick = reduceTo300;
-$("#editor-center").onclick = () => {
+$("#editor-center").onclick = () => changeBoard(() => {
   const placement = slots()[selected];
-  if (placement) placement.x = placement.y = 0;
-  saveLayout();
-  render();
-};
+  if (placement) slots()[selected] = {...placement, x: 0, y: 0};
+});
 $("#editor-zoom").oninput = event => {
   const placement = slots()[selected];
   if (!placement) return;
-  placement.zoom = Number(event.target.value) / 100;
+  beginBoardEdit(event.target);
+  slots()[selected] = {...placement, zoom: Number(event.target.value) / 100};
   saveLayout();
   renderEditor();
 };
+$("#editor-zoom").onchange = $("#editor-zoom").onblur = finishBoardEdit;
 const colourSampler = $("#colour-sampler");
 const openColourSampler = createColourSampler(colourSampler, () => t("sampleScreenUnavailable"));
 for (const control of document.querySelectorAll("[data-background-control]")) {
   const checkbox = control.querySelector("input[type=checkbox]");
   const picker = control.querySelector("input[type=color]");
   const sample = control.querySelector("[data-sample-background]");
-  function updateBackground() {
+  function updateBackground(editControl) {
     const placement = slots()[selected];
     if (!assetFor(placement)) return;
-    if (checkbox.checked && isBackgroundColour(picker.value)) placement.background = picker.value;
-    else delete placement.background;
-    saveLayout();
-    render();
+    const updated = {...placement};
+    if (checkbox.checked && isBackgroundColour(picker.value)) updated.background = picker.value;
+    else delete updated.background;
+    if (editControl) {
+      beginBoardEdit(editControl);
+      slots()[selected] = updated;
+      saveLayout();
+      render();
+    } else {
+      changeBoard(() => {slots()[selected] = updated;});
+    }
   }
-  checkbox.onchange = updateBackground;
-  picker.oninput = updateBackground;
-  picker.onchange = updateBackground;
+  checkbox.onchange = () => updateBackground();
+  picker.oninput = () => updateBackground(picker);
+  picker.onchange = () => {
+    updateBackground(picker);
+    finishBoardEdit();
+  };
+  picker.onblur = finishBoardEdit;
   sample.onclick = async () => {
     const placement = slots()[selected];
     const asset = assetFor(placement);
@@ -1071,7 +1191,10 @@ for (const control of document.querySelectorAll("[data-background-control]")) {
     });
   };
 }
-$("#design-editor").addEventListener("close", () => render());
+$("#design-editor").addEventListener("close", () => {
+  finishBoardEdit();
+  render();
+});
 $("#editor-save-framing").onclick = async () => {
   const placement = slots()[selected];
   const asset = assetFor(placement);
@@ -1089,34 +1212,36 @@ $("#editor-save-framing").onclick = async () => {
     status(t("framingSaved").replace("{size}", PRESETS[size].face));
   });
 };
-$("#editor-apply-all").onclick = () => {
+$("#editor-apply-all").onclick = () => changeBoard(() => {
   const selectedPlacement = slots()[selected];
   if (!selectedPlacement) return;
   slots().forEach((placement, index, placements) => {
     if (placement?.assetId === selectedPlacement.assetId) placements[index] = {...selectedPlacement};
   });
-  saveLayout();
-  render();
-};
+});
 let cropDrag = null;
 $("#editor-canvas").onpointerdown = event => {
-  if (event.button !== 0) return;
+  if (event.button !== 0 || !event.isPrimary) return;
   const placement = slots()[selected];
   if (!placement) return;
-  cropDrag = {x: event.clientX, y: event.clientY, initialX: placement.x, initialY: placement.y};
+  beginBoardEdit(event.currentTarget);
+  cropDrag = {pointerId: event.pointerId, x: event.clientX, y: event.clientY, initialX: placement.x, initialY: placement.y};
   event.currentTarget.setPointerCapture(event.pointerId);
 };
 $("#editor-canvas").onpointermove = event => {
-  if (!cropDrag) return;
+  if (cropDrag?.pointerId !== event.pointerId) return;
   const ratio = preset().cut / event.currentTarget.getBoundingClientRect().width;
   const placement = slots()[selected];
-  placement.x = Math.max(-70, Math.min(70, cropDrag.initialX + (event.clientX - cropDrag.x) * ratio));
-  placement.y = Math.max(-70, Math.min(70, cropDrag.initialY + (event.clientY - cropDrag.y) * ratio));
+  slots()[selected] = {...placement,
+    x: Math.max(-70, Math.min(70, cropDrag.initialX + (event.clientX - cropDrag.x) * ratio)),
+    y: Math.max(-70, Math.min(70, cropDrag.initialY + (event.clientY - cropDrag.y) * ratio)),
+  };
   renderEditor();
 };
-$("#editor-canvas").onpointerup = $("#editor-canvas").onpointercancel = () => {
-  if (!cropDrag) return;
+$("#editor-canvas").onpointerup = $("#editor-canvas").onpointercancel = $("#editor-canvas").onlostpointercapture = event => {
+  if (cropDrag?.pointerId !== event.pointerId) return;
   cropDrag = null;
+  finishBoardEdit();
   saveLayout();
   render();
 };
@@ -1159,6 +1284,7 @@ $("#language").onchange = event => {
   render();
 };
 $("#preset").onchange = event => {
+  finishBoardEdit();
   presetId = event.target.value;
   selected = 0;
   pageIndex = 0;
@@ -1195,61 +1321,53 @@ $("#drop-zone").ondrop = event => {
 };
 document.addEventListener("dragover", event => event.preventDefault());
 document.addEventListener("drop", event => event.preventDefault());
-$("#assignment").onchange = event => {
+$("#assignment").onchange = event => changeBoard(() => {
   slots()[selected] = event.target.value ? stateFor(event.target.value) : null;
-  saveLayout();
-  render();
-};
+});
 for (const id of ["zoom", "zoom-number", "x-number", "y-number"]) {
-  $("#" + id).oninput = event => {
+  const field = $("#" + id);
+  field.oninput = event => {
     const placement = slots()[selected];
     if (!placement) return;
     const number = Number(event.target.value);
     if (!Number.isFinite(number)) return;
     const value = Math.min(Number(event.target.max), Math.max(Number(event.target.min), number));
     const key = id.split("-")[0];
-    placement[key] = key === "zoom" ? value / 100 : value;
+    beginBoardEdit(field);
+    slots()[selected] = {...placement, [key]: key === "zoom" ? value / 100 : value};
     saveLayout();
     render();
   };
+  field.onchange = field.onblur = finishBoardEdit;
 }
-$("#reset").onclick = () => {
+$("#reset").onclick = () => changeBoard(() => {
   const placement = slots()[selected];
-  if (placement) Object.assign(placement, originalState(placement.assetId));
-  saveLayout();
-  render();
-};
+  if (placement) slots()[selected] = {...placement, ...originalState(placement.assetId)};
+});
 function fitInsideSafe() {
   const placement = slots()[selected];
   const asset = assetFor(placement);
   if (!asset) return;
   const size = dimensions(asset, {zoom: 1});
-  placement.zoom = preset().safe / Math.hypot(size.width, size.height);
-  placement.x = placement.y = 0;
-  saveLayout();
-  render();
+  changeBoard(() => {
+    slots()[selected] = {...placement, zoom: preset().safe / Math.hypot(size.width, size.height), x: 0, y: 0};
+  });
 }
 $("#fit-safe").onclick = $("#editor-fit-safe").onclick = fitInsideSafe;
-$("#remove").onclick = () => {
+$("#remove").onclick = () => changeBoard(() => {
   slots()[selected] = null;
-  saveLayout();
-  render();
-};
-$("#repeat").onclick = () => {
+});
+$("#repeat").onclick = () => changeBoard(() => {
   const current = slots()[selected];
   if (!current) return;
   slots().forEach((placement, index) => {
     if (!placement) slots()[index] = {...current};
   });
-  saveLayout();
-  render();
-};
-$("#clear").onclick = () => {
+});
+$("#clear").onclick = () => changeBoard(() => {
   layouts[presetId] = Array.from({length: preset().centers.length}, () => null);
   pageIndex = selected = 0;
-  saveLayout();
-  render();
-};
+});
 $("#zones").onchange = renderSheet;
 $("#export").onclick = () => savePDF(false);
 $("#proof").onclick = () => savePDF(true);
@@ -1363,6 +1481,8 @@ $("#confirm-restore").onclick = async () => {
   if (!backup || library.local) return;
   await work(t("readingBackup"), async () => {
     await library.restore(backup.records);
+    pendingBoardEdit = null;
+    boardHistories.clear();
     ({layouts, quantities, language} = backup.preferences);
     presetId = backup.preferences.size;
     selected = pageIndex = 0;

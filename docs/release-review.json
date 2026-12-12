@@ -1,5 +1,5 @@
 {
-  "build": "0.5.0-0ec561936924",
+  "build": "0.5.0-3d9b6dbd4e2e",
   "tour": {
     "status": "updated",
     "notes": "Reviewed both languages against the gallery, slot framing and fill, quantity composition, export, and Settings controls. Each step highlights its target automatically."

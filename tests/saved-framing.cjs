@@ -64,6 +64,7 @@ async function expectCrop(page, zoom, x, y) {
     await page.locator("#zoom-number").fill("125");
     await page.locator("#fill-background").uncheck();
     await page.locator("[data-quantity]").first().fill("5");
+    await page.locator("#batch-mode").selectOption("replace");
     await page.locator("#build-batch").click();
     for (let i = 0; i < 5; i++) {
       await page.locator(".slot").nth(i).click(); await expectCrop(page, 141, 3.5, -4);

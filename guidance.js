@@ -2,7 +2,7 @@
 const content = {
   fr: {
     start: "Visite guidée", close: "Fermer la visite", back: "Précédent", next: "Suivant", done: "Terminer",
-    progress: "Étape {step} sur {total}", show: "Montrer les commandes", reference: "Repères et questions fréquentes",
+    progress: "Étape {step} sur {total}", show: "Aller à la commande indiquée", reference: "Repères et questions fréquentes",
     intro: "Ouvrez la rubrique qui vous intéresse. La visite guidée reste disponible séparément dans l’en-tête.",
     steps: [
       ["Choisir le format", "Choisissez la taille du badge fini : 25, 32 ou 58 mm. Pour le format actuel, la découpe mesure {cut} mm et le cercle intérieur de sécurité {safe} mm. La planche A4 s’adapte au format."],
@@ -26,7 +26,7 @@ const content = {
   },
   en: {
     start: "Guided walkthrough", close: "Close walkthrough", back: "Back", next: "Next", done: "Finish",
-    progress: "Step {step} of {total}", show: "Show the controls", reference: "Guidance and FAQs",
+    progress: "Step {step} of {total}", show: "Go to highlighted control", reference: "Guidance and FAQs",
     intro: "Open the topic you need. The guided walkthrough is available separately in the header.",
     steps: [
       ["Choose your badge size", "Choose the finished badge size: 25, 32 or 58 mm. For the current size, the cut circle measures {cut} mm and the inner safe circle {safe} mm. The A4 layout adapts to your choice."],
@@ -50,11 +50,14 @@ const content = {
   },
 };
 
-const targets = [".format-control", "#drop-zone", ".batch-controls", ".inspector", ".export-actions", "#help"];
+const targets = [
+  ".format-control", "#drop-zone", ".batch-controls", "#edit-design, .inspector-heading", ".export-actions", "#settings, #help",
+];
 
 export function startGuidance({getLanguage, getPreset}) {
   const $ = selector => document.querySelector(selector);
   const dialog = $("#walkthrough");
+  const root = document.documentElement;
   let step = 0;
   let rendered = "";
   let highlighted;
@@ -65,6 +68,37 @@ export function startGuidance({getLanguage, getPreset}) {
     if (addedTabindex) highlighted?.removeAttribute("tabindex");
     highlighted = null;
     addedTabindex = false;
+  }
+  function positionTarget() {
+    if (!highlighted) return;
+    const header = $(".app-header");
+    const bounds = highlighted.getBoundingClientRect();
+    const panelWidth = dialog.offsetWidth;
+    const roomOnLeft = bounds.left > panelWidth + 32;
+    const roomOnRight = innerWidth - bounds.right > panelWidth + 32;
+    dialog.classList.toggle("tour-left", roomOnLeft && !roomOnRight);
+    const panel = dialog.getBoundingClientRect();
+    const overlapsHorizontally = bounds.left < panel.right && bounds.right > panel.left;
+    const coveredBottom = overlapsHorizontally ? Math.ceil(innerHeight - panel.top) + 10 : 0;
+    root.style.setProperty("--tour-clearance", coveredBottom + "px");
+    const headerBottom = getComputedStyle(header).position === "sticky" ? header.getBoundingClientRect().bottom : 0;
+    const libraryBounds = highlighted.closest(".library-body")?.getBoundingClientRect();
+    const visibleTop = Math.max(headerBottom, libraryBounds?.top ?? 0);
+    const visibleBottom = Math.min(innerHeight - coveredBottom, libraryBounds?.bottom ?? innerHeight);
+    if (!header.contains(highlighted) && (bounds.top < visibleTop || bounds.bottom > visibleBottom)) {
+      highlighted.scrollIntoView({block: "center", inline: "nearest", behavior: "instant"});
+    }
+  }
+  function highlightStep() {
+    clearTarget();
+    if (step === 1 || step === 2) $("#library-disclosure").open = true;
+    highlighted = targets[step].split(",").map(selector => $(selector.trim()))
+      .find(node => node?.getClientRects().length);
+    if (!highlighted) return;
+    highlighted.classList.add("tour-target");
+    addedTabindex = !highlighted.hasAttribute("tabindex") && highlighted.tabIndex < 0;
+    if (addedTabindex) highlighted.tabIndex = -1;
+    positionTarget();
   }
   function render() {
     const words = text();
@@ -95,18 +129,22 @@ export function startGuidance({getLanguage, getPreset}) {
     $("#tour-show").textContent = words.show;
   }
   function changeStep(next) {
-    clearTarget(); step = next; render();
+    step = next;
+    render();
+    highlightStep();
   }
   function closeTour() {
-    clearTarget(); dialog.close();
+    clearTarget();
+    root.style.removeProperty("--tour-clearance");
+    dialog.close();
     // Restore immediately. A queued close-event handler could steal focus
     // from a control the user has already chosen after dismissing the tour.
     $("#start-walkthrough").focus();
   }
   $("#start-walkthrough").onclick = () => {
-    changeStep(0); dialog.classList.remove("tour-left");
     if (!dialog.open) dialog.show();
-    $("#tour-next").focus();
+    changeStep(0);
+    $("#tour-next").focus({preventScroll: true});
   };
   $("#tour-back").onclick = () => changeStep(Math.max(0, step - 1));
   $("#tour-next").onclick = () => {
@@ -114,27 +152,24 @@ export function startGuidance({getLanguage, getPreset}) {
   };
   $("#tour-close").onclick = closeTour;
   $("#tour-show").onclick = () => {
-    clearTarget();
-    if (step === 1 || step === 2) $("#library-disclosure").open = true;
-    highlighted = $(targets[step]);
-    highlighted.classList.add("tour-target");
-    addedTabindex = !highlighted.hasAttribute("tabindex");
-    if (addedTabindex) highlighted.tabIndex = -1;
-    highlighted.scrollIntoView({block: "start", behavior: "instant"});
-    highlighted.focus({preventScroll: true});
-    const bounds = highlighted.getBoundingClientRect();
-    dialog.classList.toggle("tour-left", innerWidth > 900 && bounds.left + bounds.width / 2 > innerWidth / 2);
+    highlightStep();
+    highlighted?.focus({preventScroll: true});
   };
   dialog.addEventListener("close", () => {
-    if (!dialog.open) clearTarget();
+    if (!dialog.open) {
+      clearTarget();
+      root.style.removeProperty("--tour-clearance");
+    }
   });
+  window.addEventListener("resize", () => {if (dialog.open) positionTarget();});
   // Nonmodal dialogs allow working with the sheet and need explicit Escape handling.
   document.addEventListener("keydown", event => {
     if (event.key === "Escape" && dialog.open && !document.querySelector("dialog:modal")) {
       event.preventDefault(); closeTour();
     }
   });
-  // Opening the reference help ends the tour rather than covering it with two panels.
-  $("#help").addEventListener("click", () => {if (dialog.open) closeTour();});
+  for (const selector of ["#help", "#settings", "#expand-gallery"]) {
+    $(selector)?.addEventListener("click", () => {if (dialog.open) closeTour();}, {capture: true});
+  }
   return {render};
 }

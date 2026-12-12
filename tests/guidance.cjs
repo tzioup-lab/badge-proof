@@ -15,22 +15,26 @@ module.exports = async function checkGuidance(page, artifacts) {
     assert.match(await page.locator("#tour-progress").innerText(), /1.*6/);
     assert.equal(await page.locator("#tour-back").isEnabled(), false);
     if (language === "fr") await page.screenshot({path: path.join(artifacts, "guidance-header-fr.png")});
-    await page.locator("#tour-show").click();
     assert.equal(await page.locator(".format-control.tour-target").count(), 1);
+    await page.locator("#tour-show").click();
+    assert.equal(await page.locator(".format-control").evaluate(node => document.activeElement === node), true);
     assert.equal(await page.locator("#preset").isEnabled(), true);
     await page.keyboard.press("Escape");
     assert.equal(await page.locator("#walkthrough").evaluate(node => node.open), false);
     await page.waitForFunction(() => document.activeElement === document.querySelector("#start-walkthrough"));
     assert.equal(await page.locator(".tour-target").count(), 0);
+    await page.locator("#library-disclosure").evaluate(node => {node.open = false;});
     await page.locator("#start-walkthrough").click();
     await page.locator("#tour-next").click();
-    await page.locator("#tour-show").click();
     assert.equal(await page.locator("#drop-zone.tour-target").count(), 1);
+    assert.equal(await page.locator("#library-disclosure").evaluate(node => node.open), true, "the current target is revealed");
     await page.locator("#tour-back").click();
     assert.match(await page.locator("#tour-progress").innerText(), /1.*6/);
+    assert.equal(await page.locator(".format-control.tour-target").count(), 1);
     for (let step = 1; step < 6; step++) {
       await page.locator("#tour-next").click();
       assert.match(await page.locator("#tour-progress").innerText(), new RegExp((step + 1) + ".*6"));
+      assert.equal(await page.locator(".tour-target").count(), 1, "each step has a target");
     }
     assert.match(await page.locator("#tour-body").innerText(), language === "fr" ? /ne se synchronise/ : /does not sync/);
     await page.locator("#tour-next").click();
@@ -71,7 +75,7 @@ module.exports = async function checkGuidance(page, artifacts) {
       assert.ok(dimensions.above <= (width > 440 ? 120 : 200), "compact controls above the sheet: " + JSON.stringify(dimensions));
       assert.equal(dimensions.overflow, false, "no horizontal overflow at " + width);
       await page.locator("#start-walkthrough").click();
-      await page.locator("#tour-show").click();
+      assert.equal(await page.locator(".format-control.tour-target").count(), 1);
       const panel = await page.locator("#walkthrough").boundingBox();
       assert.ok(panel.x >= 0 && panel.x + panel.width <= width + 1);
       assert.ok(panel.y >= 0 && panel.y + panel.height <= page.viewportSize().height + 1);

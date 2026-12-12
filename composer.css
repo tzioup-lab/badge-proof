@@ -222,7 +222,8 @@ input[type=range] { width: 100%; }
 #tour-show { color: var(--accent); margin: 8px 0; }
 .tour-actions { display: flex; justify-content: space-between; gap: 8px; }
 .tour-actions button { min-height: 36px; font-size: 12px; }
-.tour-target { outline: 3px solid var(--accent) !important; outline-offset: 4px; scroll-margin-top: 12px; }
+html:has(#walkthrough[open]) { scroll-padding-bottom: var(--tour-clearance, 0px); }
+.tour-target { outline: 3px solid #6635b4 !important; outline-offset: -3px; box-shadow: inset 0 0 0 6px #fff !important; scroll-margin-block: 8px; }
 @media(min-width:901px) { .app-header { padding: 14px 24px; } main { padding: 18px 24px; gap: 22px; } }
 @media(max-width:900px) { .header-actions { gap: 6px; } .header-actions button { padding-inline: 10px; } .tour-panel { right: 12px; bottom: 12px; padding: 14px; } }
 @media(max-width:440px) {

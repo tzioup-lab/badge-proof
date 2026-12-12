@@ -208,6 +208,7 @@ async function restore(page, file) {
     await page.locator("#files").setInputFiles(vector); await ready(page);
     await page.locator("#fill-background").check();
     await page.locator(".inspector [data-sample-background]").click();
+    await sampler.locator("canvas").click({position: {x: 12, y: 12}});
     assert.equal(await sampler.locator("output").textContent(), "#ffffff", "sampled the selected PDF's rendered artwork");
     await page.evaluate(() => {
       window.EyeDropper = class {async open() {return {sRGBHex: "#224466"};}};

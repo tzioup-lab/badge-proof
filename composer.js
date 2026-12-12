@@ -5,6 +5,7 @@ import {openLibrary, importURL, base64Bytes, isBackgroundColour} from "./library
 import {makeBackup, readBackup} from "./backup.js";
 import {startShell} from "./app-shell.js";
 import {startGuidance} from "./guidance.js";
+import {createColourSampler} from "./colour-sampler.js";
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdf.worker.mjs", import.meta.url).href;
 const {
@@ -88,6 +89,11 @@ const translations = {
   fitSafe: ["Tout dans la zone sûre", "Fit inside safe circle"],
   fillBackground: ["Remplir le fond jusqu’à la découpe", "Fill background to cut edge"],
   backgroundColour: ["Couleur du fond", "Background colour"],
+  sampleArtwork: ["Prélever une couleur", "Sample a colour"],
+  sampleInstructions: ["Cliquez ou touchez le visuel, ou utilisez les flèches pour déplacer la cible (Maj pour accélérer).", "Click or tap the artwork, or use the arrow keys to move the crosshair (hold Shift to move faster)."],
+  sampleScreen: ["Prélever à l’écran", "Pick from screen"],
+  sampleScreenUnavailable: ["Le prélèvement à l’écran est indisponible. Vous pouvez prélever une couleur sur le visuel.", "Screen sampling is unavailable. You can still sample a colour from the artwork."],
+  applyColour: ["Appliquer la couleur", "Apply colour"],
   repeat: ["Remplir les cercles vides", "Fill empty circles"],
   removeSlot: ["Retirer de la planche", "Remove from sheet"],
   printSettings: ["Avant d’imprimer", "Before printing"],
@@ -927,6 +933,7 @@ function renderBackgroundControl(checkbox, picker, placement) {
   const value = background || "#000000";
   if (picker.value !== value) picker.value = value;
   picker.setAttribute("aria-label", t("backgroundColour"));
+  picker.closest("[data-background-control]").querySelector("[data-sample-background]").disabled = !background || !assetFor(placement) || busy;
 }
 
 function renderEditor() {
@@ -970,26 +977,29 @@ function renderEditor() {
   $("#editor-apply-all").disabled = busy;
 }
 
+async function ensureEditorArtwork(asset) {
+  await ensureAssetData(asset);
+  if (asset.kind !== "pdf" || asset.editorPreview) return;
+  const source = await pdfjs.getDocument({data: asset.bytes.slice(), isEvalSupported: false}).promise;
+  try {
+    const page = await source.getPage(1);
+    const unit = page.getViewport({scale: 1});
+    const viewport = page.getViewport({scale: Math.min(6, 1500 / Math.max(unit.width, unit.height))});
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    await page.render({canvasContext: canvas.getContext("2d"), viewport}).promise;
+    asset.editorPreview = canvas.toDataURL("image/png");
+  } finally {
+    await source.destroy();
+  }
+}
+
 async function openEditor() {
   const asset = assetFor(slots()[selected]);
   if (!asset) return;
   await work(t("preparing"), async () => {
-    await ensureAssetData(asset);
-    if (asset.kind === "pdf" && !asset.editorPreview) {
-      const source = await pdfjs.getDocument({data: asset.bytes.slice(), isEvalSupported: false}).promise;
-      try {
-        const page = await source.getPage(1);
-        const unit = page.getViewport({scale: 1});
-        const viewport = page.getViewport({scale: Math.min(6, 1500 / Math.max(unit.width, unit.height))});
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.ceil(viewport.width);
-        canvas.height = Math.ceil(viewport.height);
-        await page.render({canvasContext: canvas.getContext("2d"), viewport}).promise;
-        asset.editorPreview = canvas.toDataURL("image/png");
-      } finally {
-        await source.destroy();
-      }
-    }
+    await ensureEditorArtwork(asset);
     $("#design-editor").showModal();
     renderEditor();
     status("");
@@ -1021,9 +1031,12 @@ $("#editor-zoom").oninput = event => {
   saveLayout();
   renderEditor();
 };
+const colourSampler = $("#colour-sampler");
+const openColourSampler = createColourSampler(colourSampler, () => t("sampleScreenUnavailable"));
 for (const control of document.querySelectorAll("[data-background-control]")) {
   const checkbox = control.querySelector("input[type=checkbox]");
   const picker = control.querySelector("input[type=color]");
+  const sample = control.querySelector("[data-sample-background]");
   function updateBackground() {
     const placement = slots()[selected];
     if (!assetFor(placement)) return;
@@ -1035,6 +1048,28 @@ for (const control of document.querySelectorAll("[data-background-control]")) {
   checkbox.onchange = updateBackground;
   picker.oninput = updateBackground;
   picker.onchange = updateBackground;
+  sample.onclick = async () => {
+    const placement = slots()[selected];
+    const asset = assetFor(placement);
+    if (!asset || !checkbox.checked) return;
+    await work(t("preparing"), async () => {
+      await ensureEditorArtwork(asset);
+      let image = asset.image;
+      if (asset.kind === "pdf") {
+        image = new Image();
+        image.src = asset.editorPreview;
+        await image.decode();
+      }
+      if (slots()[selected] !== placement) return;
+      colourSampler.querySelector("output").setAttribute("aria-label", t("backgroundColour"));
+      openColourSampler(image, sample, colour => {
+        if (slots()[selected] !== placement) return;
+        picker.value = colour;
+        updateBackground();
+      });
+      status("");
+    });
+  };
 }
 $("#design-editor").addEventListener("close", () => render());
 $("#editor-save-framing").onclick = async () => {

@@ -104,7 +104,32 @@ async function restore(page, file) {
     await page.locator("#x-number").fill("3.5");
     await page.locator("#edit-design").click(); await ready(page);
     await page.locator("#editor-fill-background").check();
+    await page.evaluate(() => {window.EyeDropper = undefined;});
+    const sampler = page.locator("#colour-sampler");
+    const editorSampler = page.locator("#design-editor [data-sample-background]");
+    await editorSampler.click();
+    await sampler.locator("canvas").waitFor();
+    assert.equal(await sampler.locator("[data-sample-screen]").isHidden(), true);
+    await sampler.locator("canvas").press("Shift+ArrowUp");
+    await sampler.locator("canvas").press("Enter");
+    await sampler.waitFor({state: "hidden"});
+    assert.equal(await page.locator("#editor-background-colour").inputValue(), "#156a6c", "sampled original artwork in the crop editor by keyboard");
+    assert.equal(await page.locator("#design-editor").evaluate(dialog => dialog.open), true, "sampling keeps the crop editor open");
     await page.locator("#editor-background-colour").fill("#112233");
+    await page.evaluate(() => {
+      window.EyeDropper = class {
+        async open() {throw new DOMException("User cancelled", "AbortError");}
+      };
+    });
+    await editorSampler.click();
+    const inDialogColour = await sampler.locator("output").textContent();
+    await sampler.locator("[data-sample-screen]").click();
+    await page.waitForFunction(() => !document.querySelector("[data-sample-screen]").disabled);
+    assert.equal(await sampler.locator("output").textContent(), inDialogColour, "native cancellation preserves the in-dialog selection");
+    assert.equal(await sampler.locator("[data-sample-error]").textContent(), "");
+    await sampler.locator("canvas").press("Escape");
+    await sampler.waitFor({state: "hidden"});
+    assert.equal(await page.locator("#editor-background-colour").inputValue(), "#112233", "cancelling sampling leaves the existing fill");
     await page.locator("#editor-save-framing").click(); await ready(page);
     await page.locator("#close-editor").click();
     await page.locator(".slot").nth(1).click(); await page.locator(".asset").click();
@@ -181,6 +206,16 @@ async function restore(page, file) {
     const pdf = await PDFDocument.create(); pdf.addPage([70 * 72 / 25.4, 70 * 72 / 25.4]).drawText("Synthetic vector badge", {x: 12, y: 100, size: 12});
     const vector = path.join(temp, "vector.pdf"); fs.writeFileSync(vector, await pdf.save());
     await page.locator("#files").setInputFiles(vector); await ready(page);
+    await page.locator("#fill-background").check();
+    await page.locator(".inspector [data-sample-background]").click();
+    assert.equal(await sampler.locator("output").textContent(), "#ffffff", "sampled the selected PDF's rendered artwork");
+    await page.evaluate(() => {
+      window.EyeDropper = class {async open() {return {sRGBHex: "#224466"};}};
+    });
+    await sampler.locator("[data-sample-screen]").click();
+    await page.waitForFunction(() => document.querySelector("#colour-sampler output").textContent === "#224466");
+    await sampler.locator("[data-sample-apply]").click();
+    assert.equal(await page.locator("#background-colour").inputValue(), "#224466");
     await page.locator("#preset").selectOption("25");
     await page.locator("[data-quantity]").nth(0).fill("5");
     await page.locator("[data-quantity]").nth(1).fill("30");
@@ -317,7 +352,7 @@ async function restore(page, file) {
     await other.locator(".url-import summary").click();
     await other.locator("#design-url").fill("https://example.com/unfinished-input");
     const nextSource = path.join(temp, "next-source"); fs.mkdirSync(nextSource);
-    for (const name of ["build_site.py", "package.json", "index.html", "composer.js", "composer.css", "presets.js", "quality.js", "library-store.js", "backup.js", "archive.js", "app-shell.js", "guidance.js", "service-worker.js", "manifest.webmanifest", "vendor", "icons"]) {
+    for (const name of ["build_site.py", "package.json", "index.html", "composer.js", "composer.css", "presets.js", "quality.js", "library-store.js", "backup.js", "archive.js", "app-shell.js", "guidance.js", "colour-sampler.js", "service-worker.js", "manifest.webmanifest", "vendor", "icons"]) {
       fs.cpSync(path.join(root, name), path.join(nextSource, name), {recursive: true});
     }
     const pkg = JSON.parse(fs.readFileSync(path.join(nextSource, "package.json"))); pkg.version = versionAfter(1);

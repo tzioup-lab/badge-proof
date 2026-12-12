@@ -84,6 +84,7 @@
           <div class="background-fill" data-background-control>
             <label><input id="fill-background" type="checkbox"><span data-t="fillBackground">Remplir le fond jusqu’à la découpe</span></label>
             <input id="background-colour" type="color" value="#000000" aria-label="Couleur du fond" disabled>
+            <button type="button" class="secondary" data-sample-background data-t="sampleArtwork" disabled>Prélever une couleur</button>
           </div>
           <p id="resolution" class="hint"></p>
           <div id="quality-advice" class="quality-advice"></div>
@@ -111,6 +112,7 @@
   <div class="background-fill" data-background-control>
     <label><input id="editor-fill-background" type="checkbox"><span data-t="fillBackground">Remplir le fond jusqu’à la découpe</span></label>
     <input id="editor-background-colour" type="color" value="#000000" aria-label="Couleur du fond" disabled>
+    <button type="button" class="secondary" data-sample-background data-t="sampleArtwork" disabled>Prélever une couleur</button>
   </div>
   <p id="editor-quality" class="hint"></p>
   <p id="editor-framing-help" class="hint" aria-live="polite"></p>
@@ -168,6 +170,21 @@
   <div class="tour-copy" aria-live="polite" aria-atomic="true"><h2 id="tour-title"></h2><p id="tour-body"></p></div>
   <button id="tour-show" class="text-button">Aller à la commande indiquée</button>
   <div class="tour-actions"><button id="tour-back" class="secondary">Précédent</button><button id="tour-next" class="primary">Suivant</button></div>
+</dialog>
+<dialog id="colour-sampler" aria-labelledby="colour-sampler-title">
+  <h2 id="colour-sampler-title" data-t="sampleArtwork">Prélever une couleur</h2>
+  <p id="colour-sampler-help" class="hint" data-t="sampleInstructions">Cliquez ou touchez le visuel, ou déplacez la cible avec les flèches.</p>
+  <div class="colour-sampler-art">
+    <canvas tabindex="0" aria-labelledby="colour-sampler-title" aria-describedby="colour-sampler-help"></canvas>
+    <span data-sample-marker aria-hidden="true"></span>
+  </div>
+  <div class="colour-sampler-value"><span data-sample-swatch aria-hidden="true"></span><output aria-label="Couleur du fond"></output></div>
+  <p data-sample-error class="hint" role="status"></p>
+  <div class="colour-sampler-actions">
+    <button type="button" class="secondary" data-sample-screen data-t="sampleScreen" hidden>Prélever à l’écran</button>
+    <button type="button" class="secondary" data-sample-cancel data-t="cancel">Annuler</button>
+    <button type="button" class="primary" data-sample-apply data-t="applyColour">Appliquer la couleur</button>
+  </div>
 </dialog>
 <div id="print-output" aria-hidden="true"></div>
 <script src="vendor/pdf-lib.min.js"></script>

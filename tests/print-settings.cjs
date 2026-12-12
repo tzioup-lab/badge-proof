@@ -40,6 +40,8 @@ async function badgePixels(page, pdfBytes) {
       canvas.width = canvas.height = 512;
       const context = canvas.getContext("2d");
       context.fillRect(0, 0, 512, 512);
+      context.fillStyle = "#156a6c";
+      context.fillRect(0, 0, 64, 64);
       context.fillStyle = "#ffff00";
       context.fillRect(156, 156, 200, 200);
       return canvas.toDataURL("image/png").split(",")[1];
@@ -50,11 +52,14 @@ async function badgePixels(page, pdfBytes) {
     assert.match(await page.locator("#quality-advice").innerText(), /découpe/);
     await page.locator("#fill-background").check();
     assert.doesNotMatch(await page.locator("#quality-advice").innerText(), /découpe/);
-    assert.equal(await page.locator(".slot.selected").evaluate(node => node.style.backgroundColor), "rgb(0, 0, 0)");
+    await page.locator(".inspector [data-sample-background]").click();
+    await page.locator("#colour-sampler canvas").click({position: {x: 12, y: 12}});
+    await page.locator("#colour-sampler [data-sample-apply]").click();
+    assert.equal(await page.locator(".slot.selected").evaluate(node => node.style.backgroundColor), "rgb(21, 106, 108)");
     const download = page.waitForEvent("download");
     await page.locator("#export").click();
     const pdfPath = await (await download).path();
-    const expectedPixels = [[255, 255, 0, 255], [0, 0, 0, 255], [255, 255, 255, 255]];
+    const expectedPixels = [[255, 255, 0, 255], [21, 106, 108, 255], [255, 255, 255, 255]];
     assert.deepEqual(await badgePixels(page, fs.readFileSync(pdfPath)), expectedPixels, "PDF retains artwork and fills only up to the cut edge");
     await page.locator("#print").click();
     const setup = page.locator("#print-setup");

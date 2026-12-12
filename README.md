@@ -8,40 +8,40 @@ A local tool for composing mixed-design A4 button-badge print sheets. Import art
 
 Use it in a modern browser on Mac or Windows. To give it an app icon:
 
-- **Chrome / Edge:** use Install in the browser menu, or the app's Install button when offered.
+- **Chrome / Edge:** use Install in the browser menu, or the Install button in Settings when offered.
 - **Safari on Mac (Sonoma 14 or newer):** File → Add to Dock.
 
 Install before adding designs. Safari's Dock apps and different browsers can have separate libraries; import a backup if a new app looks empty.
 
-The first complete load prepares offline use. **Help** shows when offline preparation is ready. File import, framing, PDF export and direct print work offline. Importing a remote URL and checking for updates need a connection.
+The first complete load prepares offline use. **Settings** shows when offline preparation is ready. File import, framing, PDF export and direct print work offline. Importing a remote URL and checking for updates need a connection.
 
 ## Guided walkthrough and Help
 
-**Guided walkthrough / Visite guidée** in the header opens six short steps: size, import, copies, framing, printing and backups. Use Back/Next and Show the controls to follow along with your own sheet. Close it at any time, or press Escape. It does not replace your designs or layout.
+**Guided walkthrough / Visite guidée** in the header opens six short steps covering size, import, copies, framing, printing and backups. Each step highlights its control automatically. Use Back/Next to follow along with your own sheet. Close it at any time with Escape.
 
-**Help / Aide** is an independent written reference. Open a FAQ topic for print settings, safe circles, saved framing, resolution, quantities, URL imports, local libraries, installation or updates. Backup and update controls remain in Help. Help can be used without starting the tour.
+**Help / Aide** contains written FAQs. Open **Settings / Réglages** for library storage, backups, language, installation and the version check.
 
 The upload area and sheet controls are compact, with a stacked/collapsible library on tablet and phone widths. Low-resolution warnings remain visible above the sheet; general guidance is in Help and the inspector.
 
 ## Your library and backups
 
-Each device has its own library. Libraries do not automatically sync between devices, browsers, profiles or separate installed-app storage contexts. App updates and design-library transfers are separate: updates are automatic checks with a reload prompt; library transfer is manual backup/import.
+Each browser profile or installed app has its own working library. On desktop Chrome and Edge, connect a **Design folder** to copy originals to disk. Turn on automatic import to pick up supported files added to that folder while Badge Proof is open. The folder keeps originals, and the library keeps framing and boards. Where folder linking is unavailable, you can import a folder in one pass.
 
-Artwork stays in browser storage on your device. The site does not upload your designs or backups. Save a `.badgeproof` backup through **Help → Back up library**. It includes original files, size tags, saved framing, layouts, quantities and language. Keep a copy somewhere outside browser storage. Backups use a ZIP-based format with a total below 4 GiB and up to 10,000 designs (64 MiB each); oversized exports are refused before download. Legacy JSON backups can still be imported.
+Save a `.badgeproof` backup through **Settings → Back up library**. It includes originals, size tags, saved framing, layouts, quantities and language. Where writable folders are supported, you can opt into automatic dated backups in a folder you choose. Both methods use the same ZIP-based format, with a total below 4 GiB and up to 10,000 designs of 64 MiB each. Legacy JSON backups can still be imported.
 
-**Clearing site data can delete the library.** Browser storage protection can be requested in Help, but it does not replace a backup. Changing browser, profile, device or Safari Dock app can open a separate library.
+**Clearing site data can delete the working library.** Settings also offers browser storage protection. Keep a backup outside browser storage to recover framing and boards.
 
 If the library connection closes while the app is open, it reconnects without reloading the sheet. If originals have disappeared from storage, the app keeps the saved placements and framing, reports the missing files, and refuses an incomplete PDF or backup. Reimporting matching originals restores their existing placements; a backup can also restore the library. Keep an older window containing your designs open until your recovery is verified. See [the recovery evidence](docs/VERIFICATION.md#closed-library-regression-4-december-2026).
 
 To restore or move devices, choose **Import backup**, review its contents and confirm. Matching design IDs are updated; unrelated designs remain. The backup's sheet settings replace current settings. Invalid/corrupt backups are rejected before library writes; imports commit in one database transaction.
 
-Existing local-server users can export from the updated local interface through Help and import that file into the website. The original `.library` folder is kept. The website cannot silently read a different local installation's files or browser preferences.
+Existing local-server users can export from Settings in the local interface and import that file into the website. The launcher continues using its original `.library` folder.
 
 ## Updates
 
 The app checks for updates on opening and hourly while open. A complete, integrity-checked new version waits behind **Reload with the new version / Later**. It does not force a reload in another window or apply during active work, an open settings dialog or printing. Failed/incomplete downloads leave the current offline version available.
 
-Library data is independent of the cached application version. Normal updates retain it. Manual update checks are in Help.
+Normal app updates retain library data. Run a manual check from Settings.
 
 ## Optional local launcher
 
@@ -51,11 +51,11 @@ The original Mac/Windows launchers remain available for running a disk-backed lo
 
 1. Choose **25, 32 or 58 mm**.
 2. Drop PNG, JPEG, WebP or PDF files into the library, or import a direct image/PDF URL.
-3. Place designs in circles, or set a quantity beneath each thumbnail and choose **Compose these quantities**. Extra A4 pages are created automatically.
-4. Open **Crop and check** to drag and zoom artwork. Use **Fill background to cut edge** to add a solid colour behind artwork that leaves paper exposed. **Save framing** stores the crop and background colour for the current badge size. New copies and quantity batches reuse them. **Apply to copies** updates copies already on the sheet.
+3. Place, copy or duplicate designs in circles. For a batch, set quantities beneath the thumbnails, choose **Add to sheet** or **Replace sheet**, and select **Compose these quantities**. The app creates extra A4 pages as needed and clears the submitted counts. Board edits support undo and redo for the current size.
+4. Open **Crop and check** to drag and zoom artwork. Use **Fill background to cut edge** to cover exposed paper, then choose a colour or sample the artwork. **Save framing** stores the crop and colour for new copies at this size. **Apply to copies** updates copies already placed.
 5. Inspect the safe-area overlay and effective resolution. Print or export the clean PDF; a separate guided proof includes the internal zones.
 
-The library scrolls within its panel and offers search, intended-size tags and a resolution filter. Saved framing appears in thumbnails. Original image/PDF bytes are preserved.
+Expand the gallery to browse more thumbnails. Search, filters and quantities are shared with the library panel. Saved framing appears in thumbnails and the library keeps original image and PDF bytes.
 
 ## Print at the correct size
 

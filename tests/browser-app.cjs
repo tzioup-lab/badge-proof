@@ -11,6 +11,8 @@ const {PDFDocument} = require("../vendor/pdf-lib.min.js");
 const checkGuidance = require("./guidance.cjs");
 const checkBoardEdits = require("./board-edits.cjs");
 const checkWorkspace = require("./workspace.cjs");
+const checkFolderStorage = require("./folder-browser.cjs");
+const {buildPublishedRelease, checkPublishedUpgrade} = require("./browser-upgrade.cjs");
 
 const root = path.resolve(__dirname, "..");
 const archiveModule = import("data:text/javascript;base64," + fs.readFileSync(path.join(root, "archive.js")).toString("base64"));
@@ -27,12 +29,12 @@ function build(folder, source = root) {
   const result = spawnSync(python, [path.join(source, "build_site.py"), folder], {encoding: "utf8"});
   assert.equal(result.status, 0, result.stderr);
 }
-async function backup(page, target) {
-  await page.locator("#settings").click();
+async function backup(page, target, legacy = false) {
+  await page.locator(legacy ? "#help" : "#settings").click();
   const downloaded = page.waitForEvent("download");
   await page.locator("#export-backup").click();
   await (await downloaded).saveAs(target); await ready(page);
-  await page.locator("#close-settings").click();
+  await page.locator(legacy ? "#close-help" : "#close-settings").click();
   const {readArchive} = await archiveModule;
   const archive = await readArchive(new Blob([fs.readFileSync(target)]));
   const description = JSON.parse(new TextDecoder().decode((await archive.read("badge-proof.json")).bytes));
@@ -49,8 +51,15 @@ async function restore(page, file) {
 (async () => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "badge-proof-web-test-"));
   const artifacts = path.join(root, "test-results", engine); fs.mkdirSync(artifacts, {recursive: true});
-  let current = path.join(temp, "site-v1"); build(current);
+  const candidate = path.join(temp, "site-v1"); build(candidate);
+  let current = candidate;
   let networkDown = false;
+  // WebKit's protocol offline toggle can abort cache-served navigations.
+  // Cutting the origin socket exercises the same actual network failure.
+  const setOffline = async (context, value) => {
+    if (engine === "webkit") networkDown = value;
+    else await context.setOffline(value);
+  };
   const mime = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".png": "image/png", ".webmanifest": "application/manifest+json"};
   const server = http.createServer((req, res) => {
     if (networkDown) {req.socket.destroy(); return;}
@@ -73,18 +82,21 @@ async function restore(page, file) {
   const browser = await browserType.launch({channel: engine === "chromium" ? process.env.BADGE_PROOF_BROWSER || undefined : undefined, headless: true});
   let page;
   try {
+    current = buildPublishedRelease(root, temp, build);
+    await checkPublishedUpgrade(browser, base, {
+      ready, backup, temp, setOffline,
+      useCandidate: () => {current = candidate;},
+    });
     await checkBoardEdits(browser, base, ready);
+    if (engine === "chromium") await checkFolderStorage(browser, base);
     const context = await browser.newContext({viewport: {width: 1440, height: 1000}, acceptDownloads: true});
-    // WebKit's protocol offline toggle can abort cache-served navigations with
-    // an internal error. Cutting the origin's actual socket tests the same
-    // unavailable-site behavior without that driver-specific interception.
-    const offline = async value => {if (engine === "webkit") networkDown = value; else await context.setOffline(value);};
+    const offline = value => setOffline(context, value);
     await context.addInitScript(() => {
       window.printCalls = 0; window.print = () => window.printCalls++;
       const open = indexedDB.open.bind(indexedDB);
       indexedDB.open = (...args) => {
         const request = open(...args);
-        request.addEventListener('success', () => {window.libraryConnection = request.result;});
+        if (args[0] === "badge-proof-library") request.addEventListener('success', () => {window.libraryConnection = request.result;});
         return request;
       };
     });
@@ -356,7 +368,7 @@ async function restore(page, file) {
     await other.locator(".url-import summary").click();
     await other.locator("#design-url").fill("https://example.com/unfinished-input");
     const nextSource = path.join(temp, "next-source"); fs.mkdirSync(nextSource);
-    for (const name of ["build_site.py", "package.json", "index.html", "composer.js", "composer.css", "presets.js", "quality.js", "library-store.js", "backup.js", "archive.js", "app-shell.js", "guidance.js", "colour-sampler.js", "service-worker.js", "manifest.webmanifest", "vendor", "icons"]) {
+    for (const name of ["build_site.py", "package.json", "index.html", "composer.js", "composer.css", "presets.js", "quality.js", "library-store.js", "backup.js", "archive.js", "folder-access.js", "folder-sync.js", "storage-settings.js", "automatic-backup.js", "app-shell.js", "guidance.js", "colour-sampler.js", "service-worker.js", "manifest.webmanifest", "vendor", "icons"]) {
       fs.cpSync(path.join(root, name), path.join(nextSource, name), {recursive: true});
     }
     const pkg = JSON.parse(fs.readFileSync(path.join(nextSource, "package.json"))); pkg.version = versionAfter(1);

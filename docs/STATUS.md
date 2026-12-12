@@ -37,7 +37,7 @@ Release verification is complete: [all three main-branch browser checks](https:/
 | Distribution | Free installable browser app; no paid Apple membership, signing or required hosting subscription. |
 | Designs | Local to each browser/profile or installed-app storage context; no account, cloud library or automatic cross-device sync. |
 | Transfer | Explicit `.badgeproof` export/import, including originals, framing, size tags, sheet layouts, quantities and language. Import updates matching designs, retains unrelated designs and replaces sheet settings. |
-| Existing local tool | Preserve its `.library`; export through its updated Help UI. No silent cross-origin migration. |
+| Existing local tool | Keep its `.library` and use Settings to export a portable archive for the hosted app. |
 | App updates | Check automatically; a complete new version waits for the user's reload. Preserve libraries and other windows' work. |
 | URL import | Direct browser access when the source permits it; otherwise download/import a file. No public proxy. |
 | Printing | Preserve physical geometry. Show A4 / margins None / Custom 100% guidance; the app cannot enforce driver settings. |
@@ -53,7 +53,7 @@ Changing browser/profile or using Safari's separate Dock app can open a differen
 
 ## Questions and candidates, not committed scope
 
-There is no unanswered product decision blocking v0.3.0. The user asked how libraries work; the explanation was local libraries with manual backup/transfer, not a request to add cloud sync.
+The browser workspace and design metadata remain local to each profile. Linked originals folders and automatic backup archives use explicit browser folder permissions.
 
 - If automatic cross-device access becomes a requirement, decide privacy, accounts, hosting cost and conflict behavior before proposing sync. Do not quietly introduce uploads.
 - Selective design transfer or separate library/settings restore could make repeated transfers easier. Currently restore replaces sheet settings; no selective mode is implemented or promised.

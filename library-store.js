@@ -127,6 +127,21 @@ export async function openLibrary() {
   const get = id => transaction("readonly", (store, done) => {store.get(id).onsuccess = event => done(event.target.result);});
   return {
     local: false,
+    snapshot() {
+      return transaction("readonly", (store, done, sources) => {
+        const records = [];
+        const originals = new Map();
+        store.openCursor().onsuccess = event => {
+          const cursor = event.target.result;
+          if (cursor) {records.push(metadata(cursor.value)); cursor.continue();}
+        };
+        sources.openCursor().onsuccess = event => {
+          const cursor = event.target.result;
+          if (cursor) {originals.set(cursor.key, blobOf(cursor.value, "")); cursor.continue();}
+        };
+        done({records, originals});
+      });
+    },
     async previewURL(record) {
       if (!previews.has(record.id)) {
         const item = await get(record.id);

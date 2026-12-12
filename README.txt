@@ -9,21 +9,21 @@ Installez avant d'ajouter vos visuels. Un autre navigateur ou une application
 Safari peut avoir sa propre bibliothèque ; importez votre sauvegarde si
 elle est vide.
 
-Visite guidée, dans l'en-tête : six étapes avec Suivant / Précédent et
-Montrer les commandes. Fermez à tout moment, ou utilisez Échap. Aide ouvre
-les questions fréquentes écrites, les sauvegardes et les mises à jour,
-sans lancer la visite.
+La Visite guidée, dans l'en-tête, met en évidence la commande de chaque
+étape. Fermez à tout moment avec Échap. Aide ouvre les questions fréquentes.
+Réglages regroupe le stockage, les sauvegardes et les mises à jour.
 
 Les visuels restent dans le navigateur sur cet appareil. Ils ne sont pas
-envoyés au site. Aide permet de télécharger une sauvegarde
+envoyés au site. Réglages permet de télécharger une sauvegarde
 complète et de l'importer ailleurs. Effacer les données du site peut effacer
 la bibliothèque : conservez une sauvegarde hors du navigateur.
-Chaque appareil a sa propre bibliothèque ; aucune synchronisation automatique
-n'est effectuée. L'import conserve les autres visuels, met à jour ceux qui
+Dans Chrome ou Edge sur ordinateur, Réglages permet de relier un dossier
+de visuels et d'activer des sauvegardes datées. Chaque profil garde sa
+propre bibliothèque. L'import conserve les autres visuels, met à jour ceux qui
 correspondent et remplace les planches, quantités et langue par la sauvegarde.
 
 Après le premier chargement complet, l'application peut fonctionner hors
-ligne. Consultez Aide pour vérifier qu'elle est prête.
+ligne. Consultez Réglages pour vérifier qu'elle est prête.
 Une mise à jour complète attend votre accord pour recharger l'application ;
 votre travail et vos visuels sont conservés. Vous pouvez choisir Plus tard.
 
@@ -35,13 +35,14 @@ Open the link above. No account, terminal or Python installation is needed.
 Install an icon through Chrome/Edge, or Safari on Mac (Sonoma 14+):
 File → Add to Dock. Install before adding designs. Different browsers and
 Safari apps can use separate libraries; import a backup if one looks empty.
-Guided walkthrough in the header offers six work-along steps; close it
-at any time or press Escape. Help opens written FAQs, backup controls
-and update status independently of the tour.
+Guided walkthrough in the header highlights the control for each step.
+Close it at any time with Escape. Help opens written FAQs. Settings
+holds storage, backup and update controls.
 Artwork stays in browser storage on this device. Clearing site data may
-remove it. Help saves originals, framing and sheet settings to
+remove it. Settings saves originals, framing and sheet settings to
 a portable backup file. Keep a copy outside browser storage.
-Each device has its own library; there is no automatic cross-device sync.
+On desktop Chrome or Edge, Settings can link a folder of originals and
+write dated backups. Each browser profile keeps its own working library.
 Import retains unrelated designs, updates matching ones and replaces sheet
 layouts, quantities and language with those from the backup.
 After a complete initial load, file import, PDF export and printing work
@@ -77,9 +78,9 @@ FRANÇAIS
    Les vignettes sont mises en cache : les fichiers complets sont chargés
    seulement pour les nouveaux imports, le cadrage ou l'export.
 4. Pour composer un lot, réglez le nombre d'exemplaires sous chaque
-   visuel (par exemple 5, 10, 20), puis Composer ces quantités.
-   Ce bouton remplace la composition du format actif. Des pages A4
-   supplémentaires sont créées automatiquement. Naviguez avec les flèches.
+   visuel. Choisissez Ajouter à la planche ou Remplacer la planche, puis
+   Composer ces quantités. Les compteurs utilisés reviennent à zéro.
+   Des pages A4 sont créées si nécessaire. Naviguez avec les flèches.
 5. Vous pouvez toujours glisser un visuel vers un cercle, ou sélectionner
    le cercle puis cliquer sur une vignette. Glissez un cercle rempli sur
    un autre pour les échanger.
@@ -134,8 +135,9 @@ for repairs or initial setup. On Mac, the official installer may require
 your approval. Windows prepares a missing runtime locally in .runtime.
 Add PNG/JPEG/WebP/PDF files or direct image/PDF URLs. The library is saved
 on disk, with cached thumbnails and lazy original-file loading.
-Set quantities under thumbnails, then Compose these quantities. The
-current size's composition is replaced and extra A4 pages are created.
+Set quantities under thumbnails, choose Add to sheet or Replace sheet,
+then select Compose these quantities. The submitted counts reset, and
+extra A4 pages are added as needed.
 The library scrolls inside its panel and offers search, intended-size
 tags, and a sufficient-resolution filter.
 Drag thumbnails onto circles or click to assign. Crop and check opens a

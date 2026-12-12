@@ -1,0 +1,11 @@
+{
+  "build": "0.5.0-0ec561936924",
+  "tour": {
+    "status": "updated",
+    "notes": "Reviewed both languages against the gallery, slot framing and fill, quantity composition, export, and Settings controls. Each step highlights its target automatically."
+  },
+  "help": {
+    "status": "updated",
+    "notes": "Updated both languages for colour sampling, board history and exact placement copies, quantity modes, Settings, folder permissions, and automatic backup recovery."
+  }
+}

@@ -55,7 +55,13 @@
         <p class="hint library-instruction" data-t="libraryHelp">Glissez un visuel vers un cercle, ou sélectionnez un cercle puis cliquez sur un visuel.</p>
         <div id="assets" class="assets"></div>
         <p id="library-empty" class="empty-library" data-t="emptyLibrary">Ajoutez vos premiers visuels. Vous les retrouverez ici lors de votre prochaine visite.</p>
-        <div class="batch-controls"><p id="batch-total" class="hint"></p><button id="build-batch" class="secondary" data-t="buildBatch">Composer ces quantités</button><p class="hint" data-t="batchHelp">Remplace la planche de ce format. Des pages sont ajoutées si nécessaire.</p></div>
+        <div class="batch-controls">
+          <p id="batch-total" class="hint" aria-live="polite"></p>
+          <label class="batch-mode"><span data-t="batchMode">Mode de composition</span><select id="batch-mode"><option value="add" data-t="addQuantities">Ajouter à la planche</option><option value="replace" data-t="replaceQuantities">Remplacer la planche</option></select></label>
+          <button id="build-batch" class="secondary" data-t="buildBatch">Composer ces quantités</button>
+          <button id="reset-quantities" class="text-button" data-t="resetQuantities" disabled>Réinitialiser les quantités</button>
+          <p class="hint" data-t="batchHelp">Après la composition, les quantités utilisées sont remises à zéro.</p>
+        </div>
       </div>
     </div>
     </div>
@@ -67,6 +73,7 @@
       <div class="preview-panel">
         <div class="board-controls"><div class="preview-toolbar"><span id="sheet-count"></span><label><input type="checkbox" id="zones" checked><span data-t="showZones">Afficher les zones</span></label></div>
         <div class="board-history"><button id="undo-board" class="secondary" data-board-history="undo" data-t="undo" aria-keyshortcuts="Control+Z Meta+Z" disabled>Annuler</button><button id="redo-board" class="secondary" data-board-history="redo" data-t="redo" aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Shift+Z" disabled>Rétablir</button></div>
+        <div class="board-slot-actions"><button id="copy-slot" class="secondary" data-t="copySlot" aria-keyshortcuts="Control+C Meta+C" disabled>Copier</button><button id="paste-slot" class="secondary" data-t="pasteSlot" aria-keyshortcuts="Control+V Meta+V" disabled>Coller</button></div>
         </div>
         <div id="sheet" class="sheet"><span class="paper-label">A4 · 210 × 297 mm</span><div class="scale"><span>50 mm</span></div></div>
         <div class="sheet-footer"><span id="legend" class="hint"></span><button id="clear" class="text-button danger" data-t="clear">Vider cette planche</button></div>
@@ -105,6 +112,10 @@
   <div class="editor-header"><h2 id="gallery-title" data-t="galleryTitle">Galerie des visuels</h2><button id="close-gallery" class="text-button" type="button" data-t="close">Fermer</button></div>
   <p id="gallery-placement" class="hint"></p>
   <div id="library-gallery-content"></div>
+</dialog>
+<dialog id="replace-slot" aria-labelledby="replace-slot-title">
+  <h2 id="replace-slot-title" data-t="replaceSlot">Remplacer le visuel de ce cercle ?</h2>
+  <div class="editor-actions"><button id="cancel-paste" class="secondary" data-t="cancel" autofocus>Annuler</button><button id="confirm-paste" class="primary" data-t="replaceSlotAction">Remplacer</button></div>
 </dialog>
 <dialog id="design-editor">
   <div class="editor-header"><h2 data-t="cropEditor">Cadrer et vérifier</h2><button id="close-editor" class="text-button" data-t="close">Fermer</button></div>

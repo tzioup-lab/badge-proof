@@ -94,7 +94,9 @@ async function badgePixels(page, pdfBytes) {
     console.log("A4 / zero margins / 100%:", a4.getPageCount(), "page,", size);
     assert.equal(hasSetup, true, "print action must explain A4, margins None and explicit 100% before browser dialog");
     await page.emulateMedia({media: "screen"});
+    await page.locator("#settings").click();
     await page.locator("#language").selectOption("en");
+    await page.locator("#close-settings").click();
     await page.locator("#print").click();
     assert.match(await setup.innerText(), /None/);
     assert.match(await setup.innerText(), /Letter/);

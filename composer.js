@@ -6,6 +6,8 @@ import {makeBackup, readBackup} from "./backup.js";
 import {startShell} from "./app-shell.js";
 import {startGuidance} from "./guidance.js";
 import {createColourSampler} from "./colour-sampler.js";
+import {startStorageSettings} from "./storage-settings.js";
+import {startAutomaticBackups} from "./automatic-backup.js";
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdf.worker.mjs", import.meta.url).href;
 const {
@@ -16,14 +18,19 @@ const MM = 72 / 25.4;
 const $ = selector => document.querySelector(selector);
 const assets = [];
 const BOARD_HISTORY_LIMIT = 30;
+const MAX_QUANTITY = 999;
 const boardHistories = new Map();
 let pendingBoardEdit = null;
+let copiedPlacement = null;
+let pendingPaste = null;
 let library;
 let storageFailed = false;
 let printing = false;
 let shell;
 let stagedBackup;
 let guidance;
+let storageSettings;
+let automaticBackups;
 const translations = {
   title: ["Composer une planche", "Compose a print sheet"],
   language: ["Langue", "Language"],
@@ -155,9 +162,24 @@ const translations = {
   designedFor: ["Conçu pour", "Designed for"],
   copies: ["Exemplaires", "Copies"],
   buildBatch: ["Composer ces quantités", "Compose these quantities"],
-  batchHelp: ["Remplace la planche de ce format. Des pages sont ajoutées si nécessaire.", "Replaces this size’s sheet. Extra pages are added as needed."],
+  batchMode: ["Mode de composition", "Composition mode"],
+  addQuantities: ["Ajouter à la planche", "Add to sheet"],
+  replaceQuantities: ["Remplacer la planche", "Replace sheet"],
+  resetQuantities: ["Réinitialiser les quantités", "Reset quantities"],
+  batchHelp: ["Après la composition, les quantités utilisées sont remises à zéro.", "Used quantities reset after composition."],
+  batchUndoLimit: ["Les quantités rétablies dépasseraient 999 pour un visuel. Réduisez les quantités en attente, puis réessayez.", "Undo would restore more than 999 copies of a design. Reduce the pending quantities, then try again."],
   undo: ["Annuler", "Undo"],
   redo: ["Rétablir", "Redo"],
+  copySlot: ["Copier", "Copy"],
+  pasteSlot: ["Coller", "Paste"],
+  duplicateSlot: ["Dupliquer le visuel", "Duplicate design"],
+  clearSlot: ["Vider le cercle", "Clear slot"],
+  copiedSlot: ["Visuel copié avec son cadrage et son fond. Sélectionnez un cercle pour le coller.", "Copied the design with its framing and background. Select a slot to paste it."],
+  pastedSlot: ["Visuel collé.", "Design pasted."],
+  duplicatedSlot: ["Visuel dupliqué dans le prochain cercle vide.", "Design duplicated into the next empty slot."],
+  fullSheet: ["Aucun cercle vide. Ajoutez une page ou libérez un cercle.", "No empty slots. Add a page or clear a slot."],
+  replaceSlot: ["Remplacer le visuel de ce cercle ?", "Replace the design in this slot?"],
+  replaceSlotAction: ["Remplacer", "Replace"],
   addPage: ["Ajouter une page", "Add page"],
   cropEditor: ["Cadrer et vérifier", "Crop and check"],
   close: ["Fermer", "Close"],
@@ -224,6 +246,7 @@ function saveLayout() {
     localStorage.setItem("badge-composer-size", JSON.stringify(presetId));
     localStorage.setItem("badge-composer-layouts", JSON.stringify(layouts));
     localStorage.setItem("badge-composer-quantities", JSON.stringify(quantities));
+    automaticBackups?.changed();
   } catch {
     status(t("layoutError"), true);
   }
@@ -247,7 +270,7 @@ function samePlacement(first, second) {
 
 function recordBoardEdit(before) {
   const current = slots();
-  if (current.length === before.placements.length &&
+  if (!before.consumedQuantities && current.length === before.placements.length &&
       current.every((placement, index) => samePlacement(placement, before.placements[index]))) return;
   const history = boardHistory();
   history.undo.push(before);
@@ -279,9 +302,9 @@ function beginBoardEdit(control) {
   renderBoardHistory();
 }
 
-function changeBoard(edit) {
+function changeBoard(edit, consumedQuantities) {
   finishBoardEdit();
-  const before = boardSnapshot();
+  const before = {...boardSnapshot(), consumedQuantities};
   edit();
   recordBoardEdit(before);
   saveLayout();
@@ -292,9 +315,24 @@ function stepBoardHistory(direction) {
   if (busy || storageFailed || printing || cropDrag) return false;
   finishBoardEdit();
   const history = boardHistory();
-  const snapshot = history[direction].pop();
+  const snapshot = history[direction].at(-1);
   if (!snapshot) return false;
-  history[direction === "undo" ? "redo" : "undo"].push(boardSnapshot());
+  const {consumedQuantities} = snapshot;
+  const undo = direction === "undo";
+  if (consumedQuantities) {
+    const restored = Object.entries(consumedQuantities).map(([id, count]) => [id, quantityFor(id) + (undo ? count : -count)]);
+    if (restored.some(([, count]) => count > MAX_QUANTITY)) {
+      status(t("batchUndoLimit"), true);
+      return true;
+    }
+    const counts = quantities[presetId] ??= {};
+    for (const [id, count] of restored) {
+      if (count > 0) counts[id] = count;
+      else delete counts[id];
+    }
+  }
+  history[direction].pop();
+  history[undo ? "redo" : "undo"].push({...boardSnapshot(), consumedQuantities});
   layouts[presetId] = snapshot.placements.slice();
   ({selected, pageIndex} = snapshot);
   status("");
@@ -315,8 +353,72 @@ function selectSlot(index) {
   render();
 }
 
+function renderSlotActions() {
+  $("#copy-slot").disabled = busy || !assetFor(slots()[selected]);
+  $("#paste-slot").disabled = busy || copiedPlacement?.size !== presetId || !assetFor(copiedPlacement.placement);
+}
+
+function copySlot() {
+  const placement = slots()[selected];
+  if (busy || !assetFor(placement)) return false;
+  finishBoardEdit();
+  copiedPlacement = {size: presetId, placement: {...placement}};
+  status(t("copiedSlot"));
+  renderSlotActions();
+  return true;
+}
+
+function pasteSlot() {
+  if (busy || copiedPlacement?.size !== presetId || !assetFor(copiedPlacement.placement)) return false;
+  if (slots()[selected]) {
+    pendingPaste = {...copiedPlacement, index: selected};
+    $("#replace-slot").showModal();
+  } else {
+    placeSlot(copiedPlacement.placement, selected, t("pastedSlot"));
+  }
+  return true;
+}
+
+function placeSlot(placement, index, message) {
+  changeBoard(() => {
+    slots()[index] = {...placement};
+    selected = index;
+    pageIndex = Math.floor(index / preset().centers.length);
+    if (message) status(message);
+  });
+}
+
+function duplicateSlot(index) {
+  const current = slots();
+  const placement = current[index];
+  if (!assetFor(placement)) return;
+  const next = current.indexOf(null, index + 1);
+  const destination = next < 0 ? current.indexOf(null) : next;
+  if (destination < 0) {
+    status(t("fullSheet"));
+    return;
+  }
+  placeSlot(placement, destination, t("duplicatedSlot"));
+}
+
+function clearSlot(index) {
+  changeBoard(() => {
+    slots()[index] = null;
+    selected = index;
+    status("");
+  });
+}
+
 function quantityFor(id) {
   return quantities[presetId]?.[id] || 0;
+}
+
+function discardBatchRedo(id) {
+  const {redo} = boardHistory();
+  if (redo.some(snapshot => snapshot.consumedQuantities && (!id || snapshot.consumedQuantities[id]))) {
+    redo.length = 0;
+    renderBoardHistory();
+  }
 }
 
 function pageCount() {
@@ -346,9 +448,12 @@ function qualityDescription(asset, placement) {
 
 function renderBatchSummary() {
   const count = assets.reduce((total, asset) => total + quantityFor(asset.id), 0);
-  const pages = Math.ceil(count / preset().centers.length);
+  const append = $("#batch-mode").value === "add";
+  const occupied = append ? slots().filter(Boolean).length : 0;
+  const pages = count ? Math.max(append ? pageCount() : 1, Math.ceil((occupied + count) / preset().centers.length)) : 0;
   $("#batch-total").textContent = count + (language === "fr" ? " exemplaires · " : " copies · ") + pages + (pages === 1 ? " page" : " pages");
   $("#build-batch").disabled = !count || busy;
+  $("#reset-quantities").disabled = busy || !Object.values(quantities[presetId] || {}).some(count => count > 0);
 }
 
 function dimensions(asset, placement, format = preset()) {
@@ -363,6 +468,7 @@ async function request(path, options = {}) {
   try {
     const response = await library.call(path, options);
     if (!response.ok) throw new Error(t("offlineLibrary"));
+    if (options.method && options.method !== "GET") automaticBackups?.changed();
     return response;
   } catch (error) {throw new Error(error.code && translations[error.code] ? t(error.code) : error.message);}
 }
@@ -384,10 +490,7 @@ async function work(message, task) {
 
 function placeAsset(id, index = selected) {
   if (!assets.some(asset => asset.id === id)) return;
-  changeBoard(() => {
-    slots()[index] = stateFor(id);
-    selected = index;
-  });
+  placeSlot(stateFor(id), index);
 }
 
 function renderLibrary() {
@@ -461,13 +564,15 @@ function renderLibrary() {
     const number = document.createElement("input");
     number.type = "number";
     number.min = "0";
-    number.max = "999";
+    number.max = String(MAX_QUANTITY);
     number.step = "1";
     number.value = quantityFor(asset.id);
     number.dataset.quantity = asset.id;
     number.setAttribute("aria-label", t("copies") + " · " + asset.name);
     number.oninput = () => {
-      const value = Math.max(0, Math.min(999, Math.floor(Number(number.value) || 0)));
+      const value = Math.max(0, Math.min(MAX_QUANTITY, Math.floor(Number(number.value) || 0)));
+      if (value === quantityFor(asset.id)) return;
+      discardBatchRedo(asset.id);
       quantities[presetId] ??= {};
       quantities[presetId][asset.id] = value;
       saveLayout();
@@ -508,22 +613,25 @@ function renderLibrary() {
 
 function renderSheet() {
   const format = preset();
-  const restoreFocus = document.activeElement?.classList.contains("slot");
-  $("#sheet").querySelectorAll(".slot").forEach(node => node.remove());
+  const restoreFocus = document.activeElement?.closest(".slot-frame");
+  $("#sheet").querySelectorAll(".slot-frame").forEach(node => node.remove());
   const capacity = format.centers.length;
   const offset = pageIndex * capacity;
   slots().slice(offset, offset + capacity).forEach((placement, localIndex) => {
     const index = localIndex + offset;
     const [cx, cy] = format.centers[localIndex];
+    const frame = document.createElement("div");
+    frame.className = "slot-frame" + (selected === index ? " selected" : "");
+    frame.style.left = (cx - format.cut / 2) / 210 * 100 + "%";
+    frame.style.top = (cy - format.cut / 2) / 297 * 100 + "%";
+    frame.style.width = format.cut / 210 * 100 + "%";
+    frame.style.height = format.cut / 297 * 100 + "%";
     const node = document.createElement("div");
     node.className = "slot" + (selected === index ? " selected" : "") + (placement ? "" : " empty");
-    node.style.left = (cx - format.cut / 2) / 210 * 100 + "%";
-    node.style.top = (cy - format.cut / 2) / 297 * 100 + "%";
-    node.style.width = format.cut / 210 * 100 + "%";
-    node.style.height = format.cut / 297 * 100 + "%";
     node.dataset.label = String(localIndex + 1);
     node.setAttribute("role", "button");
     node.setAttribute("aria-label", t("slot") + " " + (index + 1));
+    node.setAttribute("aria-pressed", String(selected === index));
     node.tabIndex = 0;
     node.draggable = !!placement;
     node.onclick = () => selectSlot(index);
@@ -587,7 +695,24 @@ function renderSheet() {
         node.append(guide);
       }
     }
-    $("#sheet").append(node);
+    frame.append(node);
+    if (placement) {
+      const actions = document.createElement("div");
+      actions.className = "slot-actions";
+      for (const [label, symbol, operation] of [["duplicateSlot", "+", duplicateSlot], ["clearSlot", "−", clearSlot]]) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.slotAction = label;
+        button.textContent = symbol;
+        button.setAttribute("aria-label", t(label) + " · " + t("slot") + " " + (index + 1));
+        button.title = t(label);
+        button.onclick = () => operation(index);
+        if (operation === duplicateSlot) button.disabled = !assetFor(placement);
+        actions.append(button);
+      }
+      frame.append(actions);
+    }
+    $("#sheet").append(frame);
   });
   if (restoreFocus) $("#sheet .slot.selected")?.focus({preventScroll: true});
   const [left, right, bottom] = format.scaleBar;
@@ -618,6 +743,8 @@ function render() {
   $("#pick-backup").disabled = busy || !library;
   shell?.render();
   guidance?.render();
+  storageSettings?.render();
+  automaticBackups?.render();
   $("#search").placeholder = t("search");
   const previousFilter = $("#size-filter").value;
   $("#size-filter").replaceChildren(new Option(t("allDesigns"), "all"), new Option(t("currentSize"), "current"),
@@ -684,6 +811,7 @@ function render() {
   for (const key of ["export", "proof", "print"]) $("#" + key).disabled = busy || !occupied;
   $("#clear").disabled = !occupied;
   renderBoardHistory();
+  renderSlotActions();
   renderLibrary();
   renderBatchSummary();
   renderSheet();
@@ -712,7 +840,8 @@ async function readDesigns(file) {
         let pageBytes = bytes;
         let name = file.name;
         if (originals) {
-          const single = await PDFDocument.create();
+          // Stable page bytes let repeated imports of a multi-page PDF reuse the same design IDs.
+          const single = await PDFDocument.create({updateMetadata: false});
           const [copied] = await single.copyPages(originals, [index]);
           single.addPage(copied);
           pageBytes = await single.save();
@@ -785,6 +914,40 @@ function thumbnail(asset) {
   return preview;
 }
 
+async function addDesign(design, folderSourceId) {
+  const initial = library.local ? null : {
+    info: cacheInfo(design),
+    sizes: design.suggestedSizes?.length ? design.suggestedSizes : [presetId],
+    preview: new Blob([base64Bytes(thumbnail(design).split(",")[1])], {type: "image/png"}),
+    ...(folderSourceId ? {folderSourceId} : {}),
+  };
+  const response = await request("/api/library", {
+    method: "POST",
+    headers: {"Content-Type": design.mime, "X-File-Name": encodeURIComponent(design.name)},
+    body: design.bytes,
+    initial,
+  });
+  const record = await response.json();
+  const existing = assets.find(item => item.id === record.id);
+  if (existing) {
+    if (design.image) URL.revokeObjectURL(design.preview);
+    return {asset: existing, added: false};
+  }
+  const asset = {...design, id: record.id, name: record.name, framings: record.framings || {},
+    folderSourceId: record.folderSourceId, sizes: record.sizes ?? (design.suggestedSizes?.length ? design.suggestedSizes : [presetId])};
+  assets.push(asset);
+  if (library.local) await cacheAsset(asset);
+  return {asset, added: true};
+}
+
+async function importFolderDesign(file, folderSourceId) {
+  let added = 0;
+  for (const design of await readDesigns(file)) {
+    if ((await addDesign(design, folderSourceId)).added) added++;
+  }
+  return added;
+}
+
 async function importFiles(files, target = null) {
   await work(t("adding"), async () => {
     finishBoardEdit();
@@ -796,22 +959,9 @@ async function importFiles(files, target = null) {
       try {
         const designs = await readDesigns(file);
         for (const design of designs) {
-          const response = await request("/api/library", {
-            method: "POST",
-            headers: {"Content-Type": design.mime, "X-File-Name": encodeURIComponent(design.name)},
-            body: design.bytes,
-            ...(!library.local ? {initial: {info: cacheInfo(design), sizes: design.suggestedSizes?.length ? design.suggestedSizes : [presetId],
-              preview: new Blob([base64Bytes(thumbnail(design).split(",")[1])], {type: "image/png"})}} : {}),
-          });
-          const record = await response.json();
-          let asset = assets.find(item => item.id === record.id);
-          const restoringPlacements = !asset && target === null && Object.values(layouts).some(layout =>
-            Array.isArray(layout) && layout.some(item => item?.assetId === record.id));
-          if (!asset) {
-            asset = {...design, id: record.id, name: record.name, framings: record.framings || {}, sizes: record.sizes ?? (design.suggestedSizes?.length ? design.suggestedSizes : [presetId])};
-            assets.push(asset);
-            if (library.local) await cacheAsset(asset);
-          } else if (design.image) URL.revokeObjectURL(design.preview);
+          const {asset, added: newAsset} = await addDesign(design);
+          const restoringPlacements = newAsset && target === null && Object.values(layouts).some(layout =>
+            Array.isArray(layout) && layout.some(item => item?.assetId === asset.id));
           const empty = restoringPlacements ? -1 : next === null ? slots().indexOf(null) : next;
           if (empty >= 0 && empty < slots().length) {
             slots()[empty] = stateFor(asset.id);
@@ -827,6 +977,7 @@ async function importFiles(files, target = null) {
     }
     recordBoardEdit(before);
     saveLayout();
+    if (added) storageSettings?.schedule();
     status(added + " " + t("added") + (failures.length ? " " + failures.join(" · ") : ""), failures.length > 0);
     $("#files").value = "";
   });
@@ -834,6 +985,7 @@ async function importFiles(files, target = null) {
 
 async function removeDesign(id) {
   await work(t("deleteLabel"), async () => {
+    await storageSettings?.ignoreDeleted(id, assets.find(asset => asset.id === id)?.folderSourceId);
     await request("/api/library/" + id, {method: "DELETE"});
     finishBoardEdit();
     for (const [size, history] of boardHistories) {
@@ -843,6 +995,7 @@ async function removeDesign(id) {
       }
     }
     const index = assets.findIndex(asset => asset.id === id);
+    if (copiedPlacement?.placement.assetId === id) copiedPlacement = null;
     if (index >= 0) {
       const [removed] = assets.splice(index, 1);
       if (removed.image) URL.revokeObjectURL(removed.preview);
@@ -997,16 +1150,31 @@ async function printSheet() {
 function buildBatch() {
   const existing = slots().filter(Boolean);
   const result = [];
+  const consumed = {};
   for (const asset of assets) {
+    const count = quantityFor(asset.id);
+    if (!count) continue;
     const placement = asset.framings?.[presetId] ? stateFor(asset.id) : existing.find(item => item.assetId === asset.id) || stateFor(asset.id);
-    for (let index = 0; index < quantityFor(asset.id); index++) result.push({...placement});
+    for (let index = 0; index < count; index++) result.push({...placement});
+    consumed[asset.id] = count;
   }
   if (!result.length) return;
   changeBoard(() => {
-    layouts[presetId] = result;
-    selected = pageIndex = 0;
+    if ($("#batch-mode").value === "add") {
+      const current = slots();
+      let next = 0;
+      for (let index = 0; index < current.length && next < result.length; index++) {
+        if (current[index] === null) current[index] = result[next++];
+      }
+      for (; next < result.length; next++) current.push(result[next]);
+    } else {
+      layouts[presetId] = result;
+      selected = pageIndex = 0;
+    }
+    for (const id of Object.keys(consumed)) delete quantities[presetId][id];
+    $("#batch-mode").value = "add";
     status("");
-  });
+  }, consumed);
 }
 
 function changePage(index) {
@@ -1106,6 +1274,13 @@ async function openEditor() {
 }
 
 $("#build-batch").onclick = buildBatch;
+$("#batch-mode").onchange = renderBatchSummary;
+$("#reset-quantities").onclick = () => {
+  discardBatchRedo();
+  delete quantities[presetId];
+  saveLayout();
+  render();
+};
 $("#previous-page").onclick = () => changePage(pageIndex - 1);
 $("#next-page").onclick = () => changePage(pageIndex + 1);
 $("#add-page").onclick = () => changeBoard(() => {
@@ -1116,10 +1291,26 @@ $("#add-page").onclick = () => changeBoard(() => {
 for (const button of document.querySelectorAll("[data-board-history]")) {
   button.onclick = () => stepBoardHistory(button.dataset.boardHistory);
 }
+$("#copy-slot").onclick = copySlot;
+$("#paste-slot").onclick = pasteSlot;
+$("#cancel-paste").onclick = () => $("#replace-slot").close();
+$("#replace-slot").addEventListener("close", () => {pendingPaste = null;});
+$("#confirm-paste").onclick = () => {
+  const paste = pendingPaste;
+  $("#replace-slot").close();
+  if (paste?.size === presetId && assetFor(paste.placement)) placeSlot(paste.placement, paste.index, t("pastedSlot"));
+};
 document.addEventListener("keydown", event => {
   if (event.defaultPrevented || event.isComposing || event.altKey || !(event.metaKey || event.ctrlKey) || isEditingField(event.target)) return;
   if (document.querySelector("dialog:modal:not(#design-editor)")) return;
   const key = event.key.toLowerCase();
+  const onBoard = event.target instanceof Element && event.target.closest("#sheet, .board-slot-actions");
+  if (onBoard && !event.shiftKey && window.getSelection()?.isCollapsed) {
+    if ((key === "c" && copySlot()) || (key === "v" && pasteSlot())) {
+      event.preventDefault();
+      return;
+    }
+  }
   const direction = key === "z" ? (event.shiftKey ? "redo" : "undo") : key === "y" && event.ctrlKey ? "redo" : null;
   if (direction && stepBoardHistory(direction)) event.preventDefault();
 });
@@ -1279,13 +1470,17 @@ $("#url-form").onsubmit = async event => {
 
 $("#language").onchange = event => {
   language = event.target.value;
-  try {localStorage.setItem("badge-composer-language", language);} catch {status(t("layoutError"), true);}
+  try {
+    localStorage.setItem("badge-composer-language", language);
+    automaticBackups?.changed();
+  } catch {status(t("layoutError"), true);}
   status("");
   render();
 };
 $("#preset").onchange = event => {
   finishBoardEdit();
   presetId = event.target.value;
+  $("#batch-mode").value = "add";
   selected = 0;
   pageIndex = 0;
   saveLayout();
@@ -1354,9 +1549,7 @@ function fitInsideSafe() {
   });
 }
 $("#fit-safe").onclick = $("#editor-fit-safe").onclick = fitInsideSafe;
-$("#remove").onclick = () => changeBoard(() => {
-  slots()[selected] = null;
-});
+$("#remove").onclick = () => clearSlot(selected);
 $("#repeat").onclick = () => changeBoard(() => {
   const current = slots()[selected];
   if (!current) return;
@@ -1393,7 +1586,7 @@ async function loadLibrary() {
     try {
       if (record.info) {
         assets.push({...record.info, id: record.id, name: record.name, page: 0,
-          sizes: record.sizes || [], framings: record.framings || {},
+          sizes: record.sizes || [], framings: record.framings || {}, folderSourceId: record.folderSourceId,
           preview: await library.previewURL(record)});
       } else {
         const source = await request("/api/library/" + record.id + "/source");
@@ -1439,9 +1632,14 @@ $("#help-settings").onclick = () => {
   settingsDialog.showModal();
 };
 $("#pick-backup").onclick = () => $("#import-backup").click();
+function captureBackup() {
+  return {preferences: structuredClone({size: presetId, language, layouts, quantities}), expectedIds: assets.map(asset => asset.id)};
+}
+
 $("#export-backup").onclick = async () => {
   await work(t("backingUp"), async () => {
-    const backup = await makeBackup(library, {size: presetId, language, layouts, quantities}, assets.map(asset => asset.id));
+    const {preferences, expectedIds} = captureBackup();
+    const backup = await makeBackup(library, preferences, expectedIds);
     const url = URL.createObjectURL(backup);
     const link = document.createElement("a");
     link.href = url;
@@ -1482,6 +1680,7 @@ $("#confirm-restore").onclick = async () => {
   await work(t("readingBackup"), async () => {
     await library.restore(backup.records);
     pendingBoardEdit = null;
+    copiedPlacement = null;
     boardHistories.clear();
     ({layouts, quantities, language} = backup.preferences);
     presetId = backup.preferences.size;
@@ -1489,6 +1688,7 @@ $("#confirm-restore").onclick = async () => {
     saveLayout();
     try {localStorage.setItem("badge-composer-language", language);} catch {}
     await loadLibrary();
+    storageSettings?.schedule();
     status(t("restored"));
   });
 };
@@ -1501,5 +1701,13 @@ window.addEventListener("afterprint", () => {printing = false;});
 await work(t("loading"), async () => {
   try {library = await openLibrary();} catch (error) {storageFailed = true; throw error;}
   await loadLibrary();
-  shell = await startShell({local: library.local, t, canReload: () => !busy && !printing && !document.querySelector("dialog[open]")});
+  storageSettings = startStorageSettings({library, getLanguage: () => language, importDesign: importFolderDesign,
+    onImported: () => {if (!busy) render();},
+    canRun: () => !busy && !printing && (!document.activeElement?.matches("input,select,textarea") || !!document.activeElement.closest("#app-settings")),
+  });
+  automaticBackups = startAutomaticBackups({library, getLanguage: () => language, capture: captureBackup,
+    canRun: () => !busy && !printing && !document.querySelector("dialog[open]:not(#app-settings)"),
+  });
+  shell = await startShell({local: library.local, t, canReload: () => !busy && !printing &&
+    !storageSettings?.isWorking() && !automaticBackups?.isWorking() && !document.querySelector("dialog[open]")});
 });

@@ -128,6 +128,7 @@ export function startGuidance({getLanguage, getPreset}) {
     $("#faq-intro").textContent = words.intro;
     $("#tour-progress").textContent = words.progress.replace("{step}", step + 1).replace("{total}", words.steps.length);
     $("#tour-meter").value = step + 1;
+    $(".tour-copy").scrollTop = 0;
     $("#tour-title").textContent = words.steps[step][0];
     $("#tour-body").textContent = words.steps[step][1].replace("{cut}", getPreset().cut).replace("{safe}", getPreset().safe);
     $("#tour-close").textContent = words.close;

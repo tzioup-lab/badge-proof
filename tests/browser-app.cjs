@@ -26,11 +26,11 @@ function build(folder, source = root) {
   assert.equal(result.status, 0, result.stderr);
 }
 async function backup(page, target) {
-  await page.locator("#help").click();
+  await page.locator("#settings").click();
   const downloaded = page.waitForEvent("download");
   await page.locator("#export-backup").click();
   await (await downloaded).saveAs(target); await ready(page);
-  await page.locator("#close-help").click();
+  await page.locator("#close-settings").click();
   const {readArchive} = await archiveModule;
   const archive = await readArchive(new Blob([fs.readFileSync(target)]));
   const description = JSON.parse(new TextDecoder().decode((await archive.read("badge-proof.json")).bytes));
@@ -38,7 +38,7 @@ async function backup(page, target) {
   return description;
 }
 async function restore(page, file) {
-  await page.locator("#help").click();
+  await page.locator("#settings").click();
   await page.locator("#import-backup").setInputFiles(file); await ready(page);
   await page.locator("#backup-review[open]").waitFor();
   await page.locator("#confirm-restore").click(); await ready(page);
@@ -208,7 +208,7 @@ async function restore(page, file) {
     assert.ok(originalPosition > 0);
     broken[originalPosition + 50] ^= 1;
     fs.writeFileSync(corrupt, broken);
-    await restoredPage.locator("#help").click();
+    await restoredPage.locator("#settings").click();
     await restoredPage.locator("#import-backup").setInputFiles(corrupt); await ready(restoredPage);
     assert.match(await restoredPage.locator("#status").innerText(), /invalide|endommagée/);
     assert.equal(await restoredPage.locator(".asset").count(), 2);
@@ -273,7 +273,7 @@ async function restore(page, file) {
       await limitedPage.reload(); await ready(limitedPage);
       assert.equal(await limitedPage.locator(".asset").count(), 0);
       await restore(limitedPage, firstBackup);
-      await limitedPage.locator("#help").click();
+      await limitedPage.locator("#settings").click();
       await limitedPage.locator("#import-backup").setInputFiles(fullBackup); await ready(limitedPage);
       await limitedPage.locator("#backup-review[open]").waitFor();
       await limitedPage.evaluate(() => {window.abortNextWrite = true;});
@@ -323,13 +323,13 @@ async function restore(page, file) {
     const pkg = JSON.parse(fs.readFileSync(path.join(nextSource, "package.json"))); pkg.version = versionAfter(1);
     fs.writeFileSync(path.join(nextSource, "package.json"), JSON.stringify(pkg));
     current = path.join(temp, "site-v2"); build(current, nextSource);
-    await page.locator("#help").click(); await page.locator("#check-updates").click();
+    await page.locator("#settings").click(); await page.locator("#check-updates").click();
     await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration()).waiting);
-    await page.locator("#close-help").click();
+    await page.locator("#close-settings").click();
     assert.equal(await page.locator("#app-version").innerText(), "v" + initialVersion, "no forced update");
     await page.locator("#dismiss-update").click();
     assert.equal(await page.locator("#update-banner").isVisible(), false);
-    await page.locator("#help").click(); await page.locator("#check-updates").click(); await page.locator("#close-help").click();
+    await page.locator("#settings").click(); await page.locator("#check-updates").click(); await page.locator("#close-settings").click();
     await page.locator("#start-walkthrough").click();
     await page.locator("#apply-update").click();
     assert.match(await page.locator("#update-text").innerText(), /Terminez/);
@@ -351,13 +351,15 @@ async function restore(page, file) {
     pkg.version = versionAfter(2); fs.writeFileSync(path.join(nextSource, "package.json"), JSON.stringify(pkg));
     current = path.join(temp, "site-broken"); build(current, nextSource);
     fs.appendFileSync(path.join(current, "composer.css"), "/* deliberately corrupted release */");
-    await page.locator("#help").click(); await page.locator("#check-updates").click();
+    await page.locator("#settings").click(); await page.locator("#check-updates").click();
     await page.waitForFunction(() => /indisponible/.test(document.querySelector("#shell-status").textContent));
-    await page.locator("#close-help").click();
+    await page.locator("#close-settings").click();
     await offline(true); await page.reload(); await ready(page);
     assert.equal(await page.locator("#app-version").innerText(), "v" + versionAfter(1), "failed update keeps current offline version");
     assert.equal(await page.locator(".asset").count(), 2);
+    await page.locator("#settings").click();
     await page.locator("#language").selectOption("en");
+    await page.locator("#close-settings").click();
     await page.screenshot({path: path.join(artifacts, "browser-app-wide.png")});
     await page.setViewportSize({width: 390, height: 850}); await page.reload(); await ready(page);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);

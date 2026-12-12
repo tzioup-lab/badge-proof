@@ -31,6 +31,10 @@ const translations = {
   browserLibrary: ["Enregistrés dans ce navigateur, sur cet appareil. Aucun visuel n’est envoyé au site.", "Saved in this browser on this device. Artwork is not uploaded to the site."],
   help: ["Aide", "Help"],
   helpTitle: ["Aide et questions fréquentes", "Help and FAQs"],
+  settings: ["Réglages", "Settings"],
+  openSettings: ["Ouvrir les réglages", "Open Settings"],
+  helpSettingsIntro: ["Pour les sauvegardes et les mises à jour, ouvrez les réglages.", "Open Settings for backups and updates."],
+  backupSection: ["Sauvegardes", "Backups"],
   appStatusTitle: ["Application et mises à jour", "App and updates"],
   installApp: ["Installer l’application", "Install app"],
   storageUnavailable: ["Le stockage du navigateur est indisponible. Utilisez une fenêtre normale avec le stockage des sites autorisé.", "Browser storage is unavailable. Use a normal window with site storage allowed."],
@@ -41,7 +45,6 @@ const translations = {
   backupTooLarge: ["La sauvegarde dépasse les limites du format (4 Go ou 10 000 visuels). Aucun fichier incomplet n’a été téléchargé. Conservez les données de ce navigateur.", "The backup exceeds the format limits (4 GB or 10,000 designs). No incomplete file was downloaded. Keep this browser’s data."],
   urlUnsupported: ["Utilisez un lien HTTP ou HTTPS direct vers une image ou un PDF.", "Use a direct HTTP or HTTPS image or PDF link."],
   urlBlocked: ["Ce site bloque la lecture depuis le navigateur, ou le fichier est inaccessible. Ouvrez le lien, téléchargez le fichier, puis ajoutez-le ici.", "This site blocks browser access, or the file is unavailable. Open the link, download the file, then add it here."],
-  backupTitle: ["Votre bibliothèque reste sur cet appareil", "Your library stays on this device"],
   backupHelp: ["Le navigateur peut effacer les données d’un site, notamment si vous les supprimez dans ses réglages. Enregistrez une sauvegarde pour conserver vos originaux, cadrages et planches ou les transférer sur un autre appareil.", "The browser can clear site data, including when you clear it in settings. Save a backup to keep your originals, framing and sheets, or move them to another device."],
   exportBackup: ["Sauvegarder la bibliothèque", "Back up library"],
   importBackup: ["Importer une sauvegarde", "Import backup"],
@@ -517,6 +520,7 @@ function render() {
   $("#storage-error").textContent = t("storageUnavailable");
   $("#export-backup").disabled = busy || !library;
   $("#import-backup").disabled = busy || !library;
+  $("#pick-backup").disabled = busy || !library;
   shell?.render();
   guidance?.render();
   $("#search").placeholder = t("search");
@@ -1274,6 +1278,14 @@ $("#drop-zone").addEventListener("keydown", event => {
 });
 $("#help").onclick = () => $("#app-help").showModal();
 $("#close-help").onclick = () => $("#app-help").close();
+const settingsDialog = $("#app-settings");
+$("#settings").onclick = () => settingsDialog.showModal();
+$("#close-settings").onclick = () => settingsDialog.close();
+$("#help-settings").onclick = () => {
+  $("#app-help").close();
+  settingsDialog.showModal();
+};
+$("#pick-backup").onclick = () => $("#import-backup").click();
 $("#export-backup").onclick = async () => {
   await work(t("backingUp"), async () => {
     const backup = await makeBackup(library, {size: presetId, language, layouts, quantities}, assets.map(asset => asset.id));
@@ -1290,7 +1302,7 @@ $("#export-backup").onclick = async () => {
 $("#import-backup").onchange = async event => {
   const file = event.target.files[0];
   if (!file) return;
-  $("#app-help").close();
+  settingsDialog.close();
   stagedBackup = null;
   await work(t("readingBackup"), async () => {
     stagedBackup = await readBackup(file, async original => {

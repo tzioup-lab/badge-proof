@@ -15,16 +15,20 @@
 <header class="app-header">
   <div class="workspace-app-bar">
     <div class="workspace-title"><span class="brand">BADGE PROOF · <span id="app-version"></span></span><h1 data-t="title">Composer une planche</h1></div>
-    <div class="header-actions"><button id="install-app" class="secondary" data-t="installApp" hidden>Installer l’application</button><button id="start-walkthrough" class="secondary">Visite guidée</button><button id="help" class="secondary" data-t="help">Aide</button><label class="language"><span data-t="language">Langue</span><select id="language"><option value="fr">Français</option><option value="en">English</option></select></label></div>
+    <div class="header-actions">
+      <button id="start-walkthrough" class="secondary">Visite guidée</button>
+      <button id="help" class="secondary" aria-haspopup="dialog" aria-controls="app-help" data-t="help">Aide</button>
+      <button id="settings" class="secondary" aria-haspopup="dialog" aria-controls="app-settings" data-t="settings">Réglages</button>
+    </div>
   </div>
   <div class="sheet-toolbar" inert>
     <div class="format-control"><label for="preset" data-t="badgeSize">Taille du badge</label><select id="preset"><option value="25">25 mm</option><option value="32">32 mm</option><option value="58">58 mm</option></select><span id="preset-detail" class="hint"></span></div>
     <nav class="page-navigation" aria-label="Pages"><button id="previous-page" aria-label="Page précédente">‹</button><span id="page-count"></span><button id="next-page" aria-label="Page suivante">›</button><button id="add-page" class="text-button" data-t="addPage">Ajouter une page</button></nav>
     <div class="export-actions"><button id="export" class="secondary"><span class="pdf-label" data-t="savePdf">Enregistrer le PDF</span><span class="pdf-label-short" aria-hidden="true">PDF</span></button><button id="print" class="primary" data-t="print">Imprimer</button></div>
   </div>
+  <section id="update-banner" class="update-banner" role="status" hidden><p id="update-text" data-t="updateReady">Une nouvelle version est prête.</p><button id="apply-update" class="primary" data-t="applyUpdate">Recharger avec la nouvelle version</button><button id="dismiss-update" class="secondary" data-t="later">Plus tard</button></section>
 </header>
 <p id="storage-error" class="fatal-error" role="alert" hidden></p>
-<section id="update-banner" class="update-banner" role="status" hidden><p id="update-text" data-t="updateReady">Une nouvelle version est prête.</p><button id="apply-update" class="primary" data-t="applyUpdate">Recharger avec la nouvelle version</button><button id="dismiss-update" class="secondary" data-t="later">Plus tard</button></section>
 <main>
   <details class="library-panel" id="library-disclosure" open>
     <summary class="panel-heading"><h2 data-t="library">Bibliothèque</h2><span class="library-summary-end"><span id="asset-count" class="count"></span><span class="library-chevron" aria-hidden="true">⌄</span></span></summary>
@@ -130,15 +134,32 @@
 <dialog id="app-help" aria-labelledby="app-help-title">
   <div class="editor-header"><h2 id="app-help-title" data-t="helpTitle">Aide et questions fréquentes</h2><button id="close-help" class="text-button" data-t="close">Fermer</button></div>
   <section class="faq-reference" aria-labelledby="faq-heading"><h3 id="faq-heading"></h3><p id="faq-intro" class="hint"></p><div id="faq-topics"></div></section>
-  <hr>
-  <h3 data-t="backupTitle">Votre bibliothèque reste sur cet appareil</h3>
-  <p class="hint" data-t="backupHelp"></p>
-  <div class="help-actions"><button id="export-backup" class="primary" data-t="exportBackup">Sauvegarder la bibliothèque</button><label id="import-backup-label" class="file-button"><span data-t="importBackup">Importer une sauvegarde</span><input id="import-backup" type="file" accept=".badgeproof,.json,application/json"></label><button id="protect-storage" class="secondary" data-t="protectStorage">Demander la conservation des données</button></div>
-  <p id="backup-status" class="hint" role="status"></p>
-  <p id="migration-help" class="hint" data-t="migrationHelp" hidden></p>
-  <hr>
-  <h3 data-t="appStatusTitle">Application et mises à jour</h3>
-  <div class="help-actions"><button id="check-updates" class="secondary" data-t="checkUpdates">Vérifier les mises à jour</button><span id="shell-status" class="hint" role="status"></span></div>
+  <p class="help-settings-link"><span class="hint" data-t="helpSettingsIntro">Pour les sauvegardes et les mises à jour, ouvrez les réglages.</span> <button id="help-settings" class="text-button" type="button" aria-haspopup="dialog" aria-controls="app-settings" data-t="openSettings">Ouvrir les réglages</button></p>
+</dialog>
+<dialog id="app-settings" aria-labelledby="app-settings-title">
+  <div class="editor-header"><h2 id="app-settings-title" data-t="settings">Réglages</h2><button id="close-settings" class="text-button" type="button" data-t="close">Fermer</button></div>
+  <div id="folder-settings"></div>
+  <section class="settings-section" aria-labelledby="backup-heading">
+    <h3 id="backup-heading" data-t="backupSection">Sauvegardes</h3>
+    <p class="hint" data-t="backupHelp"></p>
+    <div class="help-actions">
+      <button id="export-backup" class="primary" data-t="exportBackup">Sauvegarder la bibliothèque</button>
+      <div id="import-backup-label"><button id="pick-backup" class="secondary" type="button" data-t="importBackup">Importer une sauvegarde</button><input id="import-backup" type="file" accept=".badgeproof,.json,application/json" hidden></div>
+      <button id="protect-storage" class="secondary" data-t="protectStorage">Demander la conservation des données</button>
+    </div>
+    <p id="backup-status" class="hint" role="status"></p>
+    <p id="migration-help" class="hint" data-t="migrationHelp" hidden></p>
+    <div id="automatic-backup-settings"></div>
+  </section>
+  <section class="settings-section" aria-labelledby="app-status-heading">
+    <h3 id="app-status-heading" data-t="appStatusTitle">Application et mises à jour</h3>
+    <div class="help-actions">
+      <label class="language"><span data-t="language">Langue</span><select id="language"><option value="fr">Français</option><option value="en">English</option></select></label>
+      <button id="install-app" class="secondary" data-t="installApp" hidden>Installer l’application</button>
+      <button id="check-updates" class="secondary" data-t="checkUpdates">Vérifier les mises à jour</button>
+    </div>
+    <p id="shell-status" class="hint" role="status"></p>
+  </section>
 </dialog>
 <dialog id="backup-review" aria-labelledby="backup-review-title"><h2 id="backup-review-title" data-t="backupReview">Importer cette sauvegarde ?</h2><p id="backup-review-text" class="hint"></p><div class="help-actions"><button id="cancel-restore" class="secondary" data-t="cancel">Annuler</button><button id="confirm-restore" class="primary" data-t="restoreBackup">Importer</button></div></dialog>
 <dialog id="walkthrough" class="tour-panel" aria-labelledby="tour-title" aria-describedby="tour-body">

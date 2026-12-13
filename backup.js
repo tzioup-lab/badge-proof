@@ -3,26 +3,42 @@ import {writeArchive, readArchive} from "./archive.js";
 
 const invalid = () => Object.assign(new Error("invalidBackup"), {code: "invalidBackup"});
 export async function makeBackup(library, preferences, expectedIds = []) {
-  const response = await library.call("/api/library");
-  if (!response.ok) throw invalid();
-  const records = await response.json();
+  return (await prepareBackup(library, preferences, expectedIds)).archive;
+}
+
+export async function prepareBackup(library, preferences, expectedIds, previous = null) {
+  let records, originals;
+  if (library.snapshot) {
+    ({records, originals} = await library.snapshot());
+  } else {
+    const response = await library.call("/api/library");
+    if (!response.ok) throw invalid();
+    records = await response.json();
+  }
   const savedIds = new Set(records.map(record => record.id));
   const placedIds = Object.values(preferences.layouts || {}).flat().filter(Boolean).map(item => item.assetId);
   if ([...expectedIds, ...placedIds].some(id => !savedIds.has(id))) throw Object.assign(new Error("libraryMissing"), {code:"libraryMissing"});
-  const designs = [];
+  if (originals && records.some(record => !originals.has(record.id))) throw Object.assign(new Error("libraryMissing"), {code:"libraryMissing"});
+  const designs = records.map(record => ({id: record.id, name: record.name, type: record.type,
+    sizes: record.sizes || [], framings: record.framings || {}}));
+  const signature = await sourceID(new TextEncoder().encode(JSON.stringify({designs, preferences})));
+  if (signature === previous) return {signature, archive: null};
   const entries = [];
   for (const record of records) {
-    const original = await library.call("/api/library/" + record.id + "/source");
-    if (!original.ok) throw invalid();
-    designs.push({id: record.id, name: record.name, type: record.type,
-      sizes: record.sizes || [], framings: record.framings || {}});
-    entries.push({name: "originals/" + record.id, blob: await original.blob()});
+    let blob;
+    if (originals) blob = originals.get(record.id);
+    else {
+      const original = await library.call("/api/library/" + record.id + "/source");
+      if (original.ok) blob = await original.blob();
+    }
+    if (!blob) throw invalid();
+    entries.push({name: "originals/" + record.id, blob});
   }
   const description = new Blob([JSON.stringify({format: "badge-proof-backup", version: 2,
     created: new Date().toISOString(), designs, preferences})], {type: "application/json"});
   if (designs.length > 10000 || description.size > 10 * 1024 * 1024) throw Object.assign(new Error("backupTooLarge"), {code: "backupTooLarge"});
   entries.unshift({name: "badge-proof.json", blob: description});
-  return writeArchive(entries);
+  return {signature, archive: await writeArchive(entries)};
 }
 
 export function cleanPreferences(preferences, ids) {
@@ -74,10 +90,14 @@ export async function readBackup(file, inspect) {
     ids.add(entry.id);
     // Reinspect the original; cached resolution claims from an imported file
     // are not trusted. Thumbnails are rebuilt rather than included in backups.
-    const {info, preview} = await inspect(new File([bytes], entry.name, {type}));
-    records.push({id: entry.id, name: entry.name, type, size: bytes.length,
-      sizes: entry.sizes, framings: validateFramings(entry.framings), info, preview,
-      source: original.blob ? original.blob.slice(0, original.blob.size, type) : new Blob([bytes], {type})});
+    const framings = validateFramings(entry.framings);
+    if (inspect) {
+      const {info, preview} = await inspect(new File([bytes], entry.name, {type}));
+      records.push({id: entry.id, name: entry.name, type, size: bytes.length, sizes: entry.sizes, framings, info, preview,
+        source: original.blob ? original.blob.slice(0, original.blob.size, type) : new Blob([bytes], {type})});
+    }
   }
-  return {records, preferences: cleanPreferences(backup.preferences, ids)};
+  const preferences = cleanPreferences(backup.preferences, ids);
+  if (inspect) return {records, preferences};
+  return {signature: await sourceID(new TextEncoder().encode(JSON.stringify({designs: backup.designs, preferences: backup.preferences})))};
 }

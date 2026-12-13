@@ -37,7 +37,7 @@ Release verification is complete: [all three main-branch browser checks](https:/
 | Distribution | Free installable browser app; no paid Apple membership, signing or required hosting subscription. |
 | Designs | Local to each browser/profile or installed-app storage context; no account, cloud library or automatic cross-device sync. |
 | Transfer | Explicit `.badgeproof` export/import, including originals, framing, size tags, sheet layouts, quantities and language. Import updates matching designs, retains unrelated designs and replaces sheet settings. |
-| Existing local tool | Preserve its `.library`; export through its updated Help UI. No silent cross-origin migration. |
+| Existing local tool | Keep its `.library` and use Settings to export a portable archive for the hosted app. |
 | App updates | Check automatically; a complete new version waits for the user's reload. Preserve libraries and other windows' work. |
 | URL import | Direct browser access when the source permits it; otherwise download/import a file. No public proxy. |
 | Printing | Preserve physical geometry. Show A4 / margins None / Custom 100% guidance; the app cannot enforce driver settings. |
@@ -53,7 +53,7 @@ Changing browser/profile or using Safari's separate Dock app can open a differen
 
 ## Questions and candidates, not committed scope
 
-There is no unanswered product decision blocking v0.3.0. The user asked how libraries work; the explanation was local libraries with manual backup/transfer, not a request to add cloud sync.
+The browser workspace and design metadata remain local to each profile. Linked originals folders and automatic backup archives use explicit browser folder permissions.
 
 - If automatic cross-device access becomes a requirement, decide privacy, accounts, hosting cost and conflict behavior before proposing sync. Do not quietly introduce uploads.
 - Selective design transfer or separate library/settings restore could make repeated transfers easier. Currently restore replaces sheet settings; no selective mode is implemented or promised.
@@ -64,6 +64,21 @@ There is no unanswered product decision blocking v0.3.0. The user asked how libr
 - [Verification](VERIFICATION.md) records test scope and live-release evidence; [distribution decision](BROWSER-DISTRIBUTION.md) explains storage, backup and update behavior.
 - Use a feature branch/PR. Run checks relevant to the change; the GitHub Checks workflow runs Chromium, Firefox and WebKit with synthetic artwork. Never publish real designs, backups or `.library` data as evidence.
 - The canonical remote is `tzioup-lab/badge-proof`. The ChatGPT Codex Connector is installed on `tzioup-lab` with this repository selected, and its repository write access was verified. Use the integration for branch and PR operations if the shell cannot reach GitHub. If writes return `403 Resource not accessible by integration`, check the installation on the organization. Public reads also work without that installation.
-- Successful main-branch Checks trigger Pages publication of the exact checked commit. Verify deployment and live app before calling an application release shipped. For a user-visible application release, update `package.json` and the matching package-lock root version; the static builder adds its content hash.
-- Documentation-only changes do not require an app-version bump. Repository docs are excluded from the static app build.
+- Successful main-branch Checks trigger Pages publication of the exact checked commit. Verify deployment and live app before calling an application release shipped.
 - No dependency or build work remains pending from this session. No repository credentials or machine-specific setup is required by end users.
+
+### Prepare a browser app release
+
+1. For a user-visible release, update `package.json` and both root version fields in `package-lock.json`. Add a dated `## VERSION - YYYY-MM-DD` section with user-facing notes to [CHANGELOG.md](../CHANGELOG.md).
+2. Review **Visite guidée / Guided walkthrough** and **Aide / Help** against the candidate build in French and English. Check that the steps open and point to visible controls, and that FAQ instructions match the current labels and behavior. Update `guidance.js` and any related guidance tests when needed.
+3. Run `python3 build_site.py`. Set `build` in `docs/release-review.json` to the ID written in `dist/.badge-proof-build`. For each guide, record `updated` or `reviewed-no-change` and a short note about the changes or what you verified. Example:
+
+   ```json
+   {
+     "build": "0.5.0-0123456789ab",
+     "tour": {"status": "updated", "notes": "Updated the quantity step in French and English."},
+     "help": {"status": "reviewed-no-change", "notes": "Verified that installation and update instructions still apply."}
+   }
+   ```
+
+4. Run `python3 check_release.py dist` and commit the review record with the release. Both automatic and manually triggered Pages publication run this check before uploading the built site. Any change to a published app asset changes the build ID and requires a review for that new artifact. Documentation-only changes keep the same build ID and can use the existing record. The previously deployed `0.4.0-eeb7f74c5cdc` build can be republished while bootstrapping this process.

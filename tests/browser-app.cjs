@@ -9,6 +9,10 @@ const engine = process.env.BADGE_PROOF_ENGINE || "chromium";
 const browserType = require("playwright")[engine];
 const {PDFDocument} = require("../vendor/pdf-lib.min.js");
 const checkGuidance = require("./guidance.cjs");
+const checkBoardEdits = require("./board-edits.cjs");
+const checkWorkspace = require("./workspace.cjs");
+const checkFolderStorage = require("./folder-browser.cjs");
+const {buildPublishedRelease, checkPublishedUpgrade} = require("./browser-upgrade.cjs");
 
 const root = path.resolve(__dirname, "..");
 const archiveModule = import("data:text/javascript;base64," + fs.readFileSync(path.join(root, "archive.js")).toString("base64"));
@@ -25,12 +29,12 @@ function build(folder, source = root) {
   const result = spawnSync(python, [path.join(source, "build_site.py"), folder], {encoding: "utf8"});
   assert.equal(result.status, 0, result.stderr);
 }
-async function backup(page, target) {
-  await page.locator("#help").click();
+async function backup(page, target, legacy = false) {
+  await page.locator(legacy ? "#help" : "#settings").click();
   const downloaded = page.waitForEvent("download");
   await page.locator("#export-backup").click();
   await (await downloaded).saveAs(target); await ready(page);
-  await page.locator("#close-help").click();
+  await page.locator(legacy ? "#close-help" : "#close-settings").click();
   const {readArchive} = await archiveModule;
   const archive = await readArchive(new Blob([fs.readFileSync(target)]));
   const description = JSON.parse(new TextDecoder().decode((await archive.read("badge-proof.json")).bytes));
@@ -38,7 +42,7 @@ async function backup(page, target) {
   return description;
 }
 async function restore(page, file) {
-  await page.locator("#help").click();
+  await page.locator("#settings").click();
   await page.locator("#import-backup").setInputFiles(file); await ready(page);
   await page.locator("#backup-review[open]").waitFor();
   await page.locator("#confirm-restore").click(); await ready(page);
@@ -47,8 +51,15 @@ async function restore(page, file) {
 (async () => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "badge-proof-web-test-"));
   const artifacts = path.join(root, "test-results", engine); fs.mkdirSync(artifacts, {recursive: true});
-  let current = path.join(temp, "site-v1"); build(current);
+  const candidate = path.join(temp, "site-v1"); build(candidate);
+  let current = candidate;
   let networkDown = false;
+  // WebKit's protocol offline toggle can abort cache-served navigations.
+  // Cutting the origin socket exercises the same actual network failure.
+  const setOffline = async (context, value) => {
+    if (engine === "webkit") networkDown = value;
+    else await context.setOffline(value);
+  };
   const mime = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".png": "image/png", ".webmanifest": "application/manifest+json"};
   const server = http.createServer((req, res) => {
     if (networkDown) {req.socket.destroy(); return;}
@@ -71,17 +82,21 @@ async function restore(page, file) {
   const browser = await browserType.launch({channel: engine === "chromium" ? process.env.BADGE_PROOF_BROWSER || undefined : undefined, headless: true});
   let page;
   try {
+    current = buildPublishedRelease(root, temp, build);
+    await checkPublishedUpgrade(browser, base, {
+      ready, backup, temp, setOffline,
+      useCandidate: () => {current = candidate;},
+    });
+    await checkBoardEdits(browser, base, ready);
+    if (engine === "chromium") await checkFolderStorage(browser, base);
     const context = await browser.newContext({viewport: {width: 1440, height: 1000}, acceptDownloads: true});
-    // WebKit's protocol offline toggle can abort cache-served navigations with
-    // an internal error. Cutting the origin's actual socket tests the same
-    // unavailable-site behavior without that driver-specific interception.
-    const offline = async value => {if (engine === "webkit") networkDown = value; else await context.setOffline(value);};
+    const offline = value => setOffline(context, value);
     await context.addInitScript(() => {
       window.printCalls = 0; window.print = () => window.printCalls++;
       const open = indexedDB.open.bind(indexedDB);
       indexedDB.open = (...args) => {
         const request = open(...args);
-        request.addEventListener('success', () => {window.libraryConnection = request.result;});
+        if (args[0] === "badge-proof-library") request.addEventListener('success', () => {window.libraryConnection = request.result;});
         return request;
       };
     });
@@ -104,7 +119,32 @@ async function restore(page, file) {
     await page.locator("#x-number").fill("3.5");
     await page.locator("#edit-design").click(); await ready(page);
     await page.locator("#editor-fill-background").check();
+    await page.evaluate(() => {window.EyeDropper = undefined;});
+    const sampler = page.locator("#colour-sampler");
+    const editorSampler = page.locator("#design-editor [data-sample-background]");
+    await editorSampler.click();
+    await sampler.locator("canvas").waitFor();
+    assert.equal(await sampler.locator("[data-sample-screen]").isHidden(), true);
+    await sampler.locator("canvas").press("Shift+ArrowUp");
+    await sampler.locator("canvas").press("Enter");
+    await sampler.waitFor({state: "hidden"});
+    assert.equal(await page.locator("#editor-background-colour").inputValue(), "#156a6c", "sampled original artwork in the crop editor by keyboard");
+    assert.equal(await page.locator("#design-editor").evaluate(dialog => dialog.open), true, "sampling keeps the crop editor open");
     await page.locator("#editor-background-colour").fill("#112233");
+    await page.evaluate(() => {
+      window.EyeDropper = class {
+        async open() {throw new DOMException("User cancelled", "AbortError");}
+      };
+    });
+    await editorSampler.click();
+    const inDialogColour = await sampler.locator("output").textContent();
+    await sampler.locator("[data-sample-screen]").click();
+    await page.waitForFunction(() => !document.querySelector("[data-sample-screen]").disabled);
+    assert.equal(await sampler.locator("output").textContent(), inDialogColour, "native cancellation preserves the in-dialog selection");
+    assert.equal(await sampler.locator("[data-sample-error]").textContent(), "");
+    await sampler.locator("canvas").press("Escape");
+    await sampler.waitFor({state: "hidden"});
+    assert.equal(await page.locator("#editor-background-colour").inputValue(), "#112233", "cancelling sampling leaves the existing fill");
     await page.locator("#editor-save-framing").click(); await ready(page);
     await page.locator("#close-editor").click();
     await page.locator(".slot").nth(1).click(); await page.locator(".asset").click();
@@ -181,6 +221,17 @@ async function restore(page, file) {
     const pdf = await PDFDocument.create(); pdf.addPage([70 * 72 / 25.4, 70 * 72 / 25.4]).drawText("Synthetic vector badge", {x: 12, y: 100, size: 12});
     const vector = path.join(temp, "vector.pdf"); fs.writeFileSync(vector, await pdf.save());
     await page.locator("#files").setInputFiles(vector); await ready(page);
+    await page.locator("#fill-background").check();
+    await page.locator(".inspector [data-sample-background]").click();
+    await sampler.locator("canvas").click({position: {x: 12, y: 12}});
+    assert.equal(await sampler.locator("output").textContent(), "#ffffff", "sampled the selected PDF's rendered artwork");
+    await page.evaluate(() => {
+      window.EyeDropper = class {async open() {return {sRGBHex: "#224466"};}};
+    });
+    await sampler.locator("[data-sample-screen]").click();
+    await page.waitForFunction(() => document.querySelector("#colour-sampler output").textContent === "#224466");
+    await sampler.locator("[data-sample-apply]").click();
+    assert.equal(await page.locator("#background-colour").inputValue(), "#224466");
     await page.locator("#preset").selectOption("25");
     await page.locator("[data-quantity]").nth(0).fill("5");
     await page.locator("[data-quantity]").nth(1).fill("30");
@@ -208,7 +259,7 @@ async function restore(page, file) {
     assert.ok(originalPosition > 0);
     broken[originalPosition + 50] ^= 1;
     fs.writeFileSync(corrupt, broken);
-    await restoredPage.locator("#help").click();
+    await restoredPage.locator("#settings").click();
     await restoredPage.locator("#import-backup").setInputFiles(corrupt); await ready(restoredPage);
     assert.match(await restoredPage.locator("#status").innerText(), /invalide|endommagée/);
     assert.equal(await restoredPage.locator(".asset").count(), 2);
@@ -273,7 +324,7 @@ async function restore(page, file) {
       await limitedPage.reload(); await ready(limitedPage);
       assert.equal(await limitedPage.locator(".asset").count(), 0);
       await restore(limitedPage, firstBackup);
-      await limitedPage.locator("#help").click();
+      await limitedPage.locator("#settings").click();
       await limitedPage.locator("#import-backup").setInputFiles(fullBackup); await ready(limitedPage);
       await limitedPage.locator("#backup-review[open]").waitFor();
       await limitedPage.evaluate(() => {window.abortNextWrite = true;});
@@ -317,19 +368,19 @@ async function restore(page, file) {
     await other.locator(".url-import summary").click();
     await other.locator("#design-url").fill("https://example.com/unfinished-input");
     const nextSource = path.join(temp, "next-source"); fs.mkdirSync(nextSource);
-    for (const name of ["build_site.py", "package.json", "index.html", "composer.js", "composer.css", "presets.js", "quality.js", "library-store.js", "backup.js", "archive.js", "app-shell.js", "guidance.js", "service-worker.js", "manifest.webmanifest", "vendor", "icons"]) {
+    for (const name of ["build_site.py", "package.json", "index.html", "composer.js", "composer.css", "presets.js", "quality.js", "library-store.js", "backup.js", "archive.js", "folder-access.js", "folder-sync.js", "storage-settings.js", "automatic-backup.js", "app-shell.js", "guidance.js", "colour-sampler.js", "service-worker.js", "manifest.webmanifest", "vendor", "icons"]) {
       fs.cpSync(path.join(root, name), path.join(nextSource, name), {recursive: true});
     }
     const pkg = JSON.parse(fs.readFileSync(path.join(nextSource, "package.json"))); pkg.version = versionAfter(1);
     fs.writeFileSync(path.join(nextSource, "package.json"), JSON.stringify(pkg));
     current = path.join(temp, "site-v2"); build(current, nextSource);
-    await page.locator("#help").click(); await page.locator("#check-updates").click();
+    await page.locator("#settings").click(); await page.locator("#check-updates").click();
     await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration()).waiting);
-    await page.locator("#close-help").click();
+    await page.locator("#close-settings").click();
     assert.equal(await page.locator("#app-version").innerText(), "v" + initialVersion, "no forced update");
     await page.locator("#dismiss-update").click();
     assert.equal(await page.locator("#update-banner").isVisible(), false);
-    await page.locator("#help").click(); await page.locator("#check-updates").click(); await page.locator("#close-help").click();
+    await page.locator("#settings").click(); await page.locator("#check-updates").click(); await page.locator("#close-settings").click();
     await page.locator("#start-walkthrough").click();
     await page.locator("#apply-update").click();
     assert.match(await page.locator("#update-text").innerText(), /Terminez/);
@@ -351,18 +402,23 @@ async function restore(page, file) {
     pkg.version = versionAfter(2); fs.writeFileSync(path.join(nextSource, "package.json"), JSON.stringify(pkg));
     current = path.join(temp, "site-broken"); build(current, nextSource);
     fs.appendFileSync(path.join(current, "composer.css"), "/* deliberately corrupted release */");
-    await page.locator("#help").click(); await page.locator("#check-updates").click();
+    await page.locator("#settings").click(); await page.locator("#check-updates").click();
     await page.waitForFunction(() => /indisponible/.test(document.querySelector("#shell-status").textContent));
-    await page.locator("#close-help").click();
+    await page.locator("#close-settings").click();
     await offline(true); await page.reload(); await ready(page);
     assert.equal(await page.locator("#app-version").innerText(), "v" + versionAfter(1), "failed update keeps current offline version");
     assert.equal(await page.locator(".asset").count(), 2);
+    await page.locator("#settings").click();
     await page.locator("#language").selectOption("en");
+    await page.locator("#close-settings").click();
     await page.screenshot({path: path.join(artifacts, "browser-app-wide.png")});
     await page.setViewportSize({width: 390, height: 850}); await page.reload(); await ready(page);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     await page.screenshot({path: path.join(artifacts, "browser-app-mobile.png")});
     assert.deepEqual(errors, []);
+    await offline(false);
+    current = path.join(temp, "site-v1");
+    await checkWorkspace(browser, base, artifacts);
     console.log("PASS: browser library, framing, backup/restore and corrupt rejection; offline PDF/print; CORS guidance; two-version deferred update, active-print guard, multi-window preservation, corrupt-update rollback; mobile layout; zero artwork uploads.");
   } catch (error) {
     if (page) await page.screenshot({path: path.join(artifacts, "browser-app-failure.png")}).catch(() => {});

@@ -58,9 +58,9 @@ export function startAutomaticBackups({library, getLanguage, capture, canRun}) {
       <input id="automatic-backup-enabled" type="checkbox"><span data-backup-label="enabled"></span>
     </label>
     <div class="help-actions">
-      <button id="choose-backup-folder" type="button" class="secondary" data-backup-label="choose" hidden></button>
-      <button id="reconnect-backup-folder" type="button" class="secondary" data-backup-label="reconnect" hidden></button>
-      <button id="automatic-backup-now" type="button" class="secondary" data-backup-label="now" hidden></button>
+      <button id="choose-backup-folder" type="button" class="secondary command" hidden><svg class="command-icon" aria-hidden="true" focusable="false"><use href="#icon-folder"/></svg><span data-backup-label="choose"></span></button>
+      <button id="reconnect-backup-folder" type="button" class="secondary command" hidden><svg class="command-icon" aria-hidden="true" focusable="false"><use href="#icon-link"/></svg><span data-backup-label="reconnect"></span></button>
+      <button id="automatic-backup-now" type="button" class="secondary command" hidden><svg class="command-icon" aria-hidden="true" focusable="false"><use href="#icon-backup"/></svg><span data-backup-label="now"></span></button>
     </div>
     <p id="automatic-backup-last" class="hint" hidden></p>
     <p id="automatic-backup-status" class="hint" role="status"></p>`;

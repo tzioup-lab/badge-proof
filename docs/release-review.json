@@ -1,11 +1,11 @@
 {
-  "build": "0.5.0-cf65972e290b",
+  "build": "0.5.1-cfc25188e553",
   "tour": {
-    "status": "updated",
-    "notes": "Reviewed both languages against the gallery, slot framing and fill, quantity composition, export, and Settings controls. Each step highlights its target automatically."
+    "status": "reviewed-no-change",
+    "notes": "The French and English steps retain their targets and instructions. Tour buttons keep their translated labels alongside the new icons."
   },
   "help": {
     "status": "updated",
-    "notes": "Updated both languages for colour sampling, board history and exact placement copies, quantity modes, Settings, folder permissions, and automatic backup recovery."
+    "notes": "Both languages identify the new locations for clearing a circle and clearing all pages for the current badge size."
   }
 }

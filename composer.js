@@ -89,7 +89,10 @@ const translations = {
   savePdf: ["Enregistrer le PDF", "Save PDF"],
   print: ["Imprimer", "Print"],
   showZones: ["Afficher les zones", "Show guides"],
-  clear: ["Vider cette planche", "Clear this sheet"],
+  clear: ["Vider la planche", "Clear sheet"],
+  clearScope: ["Vide toutes les pages du format actif.", "Clears every page for the current badge size."],
+  sheetActions: ["Actions de la planche", "Sheet actions"],
+  selectedCircleActions: ["Actions du cercle sélectionné", "Selected circle actions"],
   selectHint: ["Choisissez un visuel dans la bibliothèque pour ce cercle.", "Choose a design from the library for this circle."],
   selectedFile: ["Visuel", "Design"],
   zoom: ["Taille", "Size"],
@@ -105,7 +108,7 @@ const translations = {
   sampleScreenUnavailable: ["Le prélèvement à l’écran est indisponible. Vous pouvez prélever une couleur sur le visuel.", "Screen sampling is unavailable. You can still sample a colour from the artwork."],
   applyColour: ["Appliquer la couleur", "Apply colour"],
   repeat: ["Remplir les cercles vides", "Fill empty circles"],
-  removeSlot: ["Retirer de la planche", "Remove from sheet"],
+  removeSlot: ["Vider ce cercle", "Clear this circle"],
   printSettings: ["Avant d’imprimer", "Before printing"],
   printHelp: ["A4 portrait (pas Letter) · Marges : Aucune · Échelle personnalisée : 100 %. Désactivez les en-têtes/pieds de page. Vérifiez la barre de 50 mm.", "A4 portrait (not Letter) · Margins: None · Custom scale: 100%. Disable headers/footers. Check the 50 mm scale bar."],
   printSetupTitle: ["Imprimer à la taille exacte", "Print at the correct size"],
@@ -354,8 +357,10 @@ function selectSlot(index) {
 }
 
 function renderSlotActions() {
-  $("#copy-slot").disabled = busy || !assetFor(slots()[selected]);
+  const placement = slots()[selected];
+  $("#copy-slot").disabled = busy || !assetFor(placement);
   $("#paste-slot").disabled = busy || copiedPlacement?.size !== presetId || !assetFor(copiedPlacement.placement);
+  $("#remove").disabled = busy || !placement;
 }
 
 function copySlot() {
@@ -809,7 +814,10 @@ function render() {
   }
   $("#export").setAttribute("aria-label", t("savePdf"));
   for (const key of ["export", "proof", "print"]) $("#" + key).disabled = busy || !occupied;
-  $("#clear").disabled = !occupied;
+  $(".board-sheet-actions").setAttribute("aria-label", t("sheetActions"));
+  $(".board-slot-actions").setAttribute("aria-label", t("selectedCircleActions"));
+  $("#clear").title = t("clearScope");
+  $("#clear").disabled = busy || !occupied;
   renderBoardHistory();
   renderSlotActions();
   renderLibrary();
@@ -1549,7 +1557,10 @@ function fitInsideSafe() {
   });
 }
 $("#fit-safe").onclick = $("#editor-fit-safe").onclick = fitInsideSafe;
-$("#remove").onclick = () => clearSlot(selected);
+$("#remove").onclick = () => {
+  clearSlot(selected);
+  $("#sheet .slot.selected")?.focus({preventScroll: true});
+};
 $("#repeat").onclick = () => changeBoard(() => {
   const current = slots()[selected];
   if (!current) return;
@@ -1557,10 +1568,13 @@ $("#repeat").onclick = () => changeBoard(() => {
     if (!placement) slots()[index] = {...current};
   });
 });
-$("#clear").onclick = () => changeBoard(() => {
-  layouts[presetId] = Array.from({length: preset().centers.length}, () => null);
-  pageIndex = selected = 0;
-});
+$("#clear").onclick = () => {
+  changeBoard(() => {
+    layouts[presetId] = Array.from({length: preset().centers.length}, () => null);
+    pageIndex = selected = 0;
+  });
+  $("#undo-board").focus({preventScroll: true});
+};
 $("#zones").onchange = renderSheet;
 $("#export").onclick = () => savePDF(false);
 $("#proof").onclick = () => savePDF(true);

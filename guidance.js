@@ -16,7 +16,7 @@ const content = {
       ["start", "Comment commencer ?", "Choisissez un format, ajoutez un fichier, puis glissez sa vignette vers un cercle. Vous pouvez aussi sélectionner le cercle puis cliquer sur la vignette. Visite guidée, dans l’en-tête, explique les étapes une par une."],
       ["zones", "Quels éléments doivent rester dans les cercles ?", "Le cercle extérieur est la découpe ; le fond doit le couvrir. Le cercle de la face indique le badge fini. Gardez le texte, les visages et les détails essentiels dans le cercle intérieur de sécurité : 19 mm pour un badge de 25 mm, 26 mm pour 32 mm, 50 mm pour 58 mm. Vérifiez visuellement : l’outil ne reconnaît pas les textes ou les détails importants."],
       ["copies", "Comment préparer plusieurs exemplaires ou plusieurs pages ?", "Indiquez les quantités sous les vignettes. Ajoutez-les à la planche pour remplir les cercles libres, ou remplacez la planche du format actif. Des pages sont créées si nécessaire et les compteurs utilisés reviennent à zéro. Utilisez les flèches de navigation pour changer de page."],
-      ["slots", "Comment copier un cercle ou revenir en arrière ?", "Sélectionnez un cercle rempli pour copier son visuel, son cadrage et son fond. Sélectionnez un cercle du même format pour y coller la copie. Vous pouvez aussi dupliquer vers le prochain cercle libre ou retirer le visuel du cercle sélectionné. Annuler et Rétablir s’appliquent aux modifications de la planche du format actif."],
+      ["slots", "Comment copier ou vider un cercle ?", "Copier, Coller et Vider ce cercle se trouvent au-dessus de la planche. La copie reprend le visuel, son cadrage et son fond. Le + près d’un cercle rempli duplique le visuel vers le prochain cercle libre. Vider la planche, à côté d’Annuler et Rétablir, vide toutes les pages du format de badge actif. Utilisez Annuler pour récupérer la planche."],
       ["framing", "Pourquoi enregistrer le cadrage et appliquer aux exemplaires ?", "Enregistrer le cadrage mémorise le zoom, la position et le fond de découpe pour cette taille de badge. Les futurs exemplaires les réutilisent. Appliquer aux exemplaires met aussi à jour les copies déjà placées. Sans enregistrement, votre ajustement reste propre à l’exemplaire modifié."],
       ["background", "Comment couvrir la marge autour de mon visuel ?", "Dans les commandes du cercle ou Cadrer et vérifier, activez Remplir le fond jusqu’à la découpe. Choisissez une couleur ou prélevez-la dans le visuel. Le fond couvre les zones laissées libres par le visuel jusqu’au cercle de découpe, sur la planche, le PDF et l’impression."],
       ["quality", "Mon visuel sera-t-il net à l’impression ?", "La cible est 300 ppp effectifs à la taille imprimée, en tenant compte du zoom. Une source plus grande ou un cadrage moins agrandi peut aider. Si vous réduisez le visuel, vous pouvez remplir la marge avec un fond de découpe. Contrôlez aussi le contraste et les petits caractères."],
@@ -44,7 +44,7 @@ const content = {
       ["start", "How do I get started?", "Choose a size, add a file, then drag its thumbnail onto a circle. You can also select the circle and click the thumbnail. Guided walkthrough in the header explains each step."],
       ["zones", "What belongs inside each circle?", "The outer circle is the cut line; the background should cover it. The face circle shows the finished badge. Keep text, faces and essential details inside the inner safe circle: 19 mm for a 25 mm badge, 26 mm for 32 mm, 50 mm for 58 mm. Inspect this visually: the app cannot identify lettering or important detail."],
       ["copies", "How do I make several copies or pages?", "Set quantities beneath thumbnails. Add them to the sheet to fill vacant circles, or replace the sheet for the current badge size. Extra pages are created as needed and the counts you used reset to zero. Use the page arrows to change pages."],
-      ["slots", "How do I copy a circle or undo an edit?", "Select a filled circle to copy its design, framing and background. Select a circle of the same size to paste that copy. You can also duplicate into the next vacant circle or remove the design from the selected circle. Undo and Redo apply to edits to the sheet for the current badge size."],
+      ["slots", "How do I copy or clear a circle?", "Copy, Paste and Clear this circle are above the sheet. A copy keeps the design, framing and background. The + beside a filled circle duplicates it into the next vacant one. Clear sheet, beside Undo and Redo, clears every page for the current badge size. Use Undo to recover the sheet."],
       ["framing", "Why save framing and apply to copies separately?", "Save framing stores zoom, position and background fill for this badge size. New copies reuse them. Apply to copies also updates copies already placed. Without saving, the adjustment affects only the copy you edited."],
       ["background", "How do I fill the gap around my artwork?", "In the circle controls or Crop and check, turn on Fill background to cut edge. Choose a colour or sample one from the artwork. The fill covers exposed areas all the way to the cut circle in the sheet, PDF and print."],
       ["quality", "Will my design print sharply?", "The target is 300 effective PPI at the printed size, including crop zoom. A larger source or less magnification can help. If you reduce the artwork, you can fill the gap with a background colour. Inspect contrast and small lettering too."],
@@ -123,7 +123,7 @@ export function startGuidance({getLanguage, getPreset}) {
       }));
       rendered = key;
     }
-    $("#start-walkthrough").textContent = words.start;
+    $("#start-walkthrough .command-label").textContent = words.start;
     $("#faq-heading").textContent = words.reference;
     $("#faq-intro").textContent = words.intro;
     $("#tour-progress").textContent = words.progress.replace("{step}", step + 1).replace("{total}", words.steps.length);
@@ -131,11 +131,11 @@ export function startGuidance({getLanguage, getPreset}) {
     $(".tour-copy").scrollTop = 0;
     $("#tour-title").textContent = words.steps[step][0];
     $("#tour-body").textContent = words.steps[step][1].replace("{cut}", getPreset().cut).replace("{safe}", getPreset().safe);
-    $("#tour-close").textContent = words.close;
-    $("#tour-back").textContent = words.back;
+    $("#tour-close .command-label").textContent = words.close;
+    $("#tour-back .command-label").textContent = words.back;
     $("#tour-back").disabled = step === 0;
-    $("#tour-next").textContent = step === words.steps.length - 1 ? words.done : words.next;
-    $("#tour-show").textContent = words.show;
+    $("#tour-next .command-label").textContent = step === words.steps.length - 1 ? words.done : words.next;
+    $("#tour-show .command-label").textContent = words.show;
   }
   function changeStep(next) {
     step = next;

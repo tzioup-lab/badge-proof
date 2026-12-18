@@ -28,6 +28,9 @@ button { cursor: pointer; padding: 8px 13px; font-weight: 600; }
 button:hover { border-color: var(--accent); }
 button:disabled { opacity: .45; cursor: default; }
 button:focus-visible, input:focus-visible, select:focus-visible, .slot:focus-visible { outline: 3px solid #a78bd9; outline-offset: 3px; }
+.command-symbols { position: absolute; overflow: hidden; pointer-events: none; }
+.command { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.command-icon { flex: 0 0 auto; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 select { padding: 7px 28px 7px 10px; min-width: 0; max-width: 100%; }
 input { accent-color: var(--accent); }
 h1, h2, h3, p { margin: 0; }
@@ -93,6 +96,10 @@ main { display: grid; grid-template-columns: 270px minmax(0, 1fr); max-width: 16
 .board-controls { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 5px 14px; margin-bottom: 8px; }
 .board-history, .board-slot-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .board-history button, .board-slot-actions button { min-height: 34px; padding: 4px 10px; font-size: 11px; }
+.board-controls .command-icon { width: 14px; height: 14px; }
+.board-controls .danger { color: #8d322c; border-color: #dfbbb6; background: #fff8f6; }
+.board-controls .danger:hover:not(:disabled) { color: #78251f; border-color: #a23f39; background: #f9eae7; }
+.board-slot-actions { border-inline-start: 1px solid var(--line); padding-inline-start: 9px; }
 .editor-history { margin-bottom: 8px; }
 .preview-toolbar { display: flex; flex: 1 1 220px; justify-content: space-between; align-items: center; gap: 10px; font-size: 11px; color: var(--muted); }
 .preview-toolbar label { display: flex; align-items: center; gap: 4px; }
@@ -331,6 +338,11 @@ html:has(#walkthrough[open]) { scroll-padding-bottom: var(--tour-clearance, 0px)
   .sheet-toolbar .export-actions button { min-height: 40px; }
   .sheet-toolbar .page-navigation { grid-column: 1 / -1; justify-content: start; }
   .sheet-toolbar .page-navigation > button:not(.text-button) { min-width: 36px; }
+}
+@media (max-width: 440px) {
+  .board-controls .command { padding-inline: 7px; }
+  .board-slot-actions { padding-inline-start: 7px; }
+  .sheet-toolbar .export-actions button { padding-inline: 10px; }
 }
 
 #expand-gallery { width: 100%; margin-bottom: 8px; font-size: 12px; }

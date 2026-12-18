@@ -41,11 +41,11 @@ export function startStorageSettings({library, getLanguage, importDesign, onImpo
       <input id="folder-sync-enabled" type="checkbox"><span data-folder-label="incoming"></span>
     </label>
     <div class="help-actions">
-      <button id="choose-library-folder" class="secondary" data-folder-label="choose" type="button"></button>
-      <button id="reconnect-library-folder" class="secondary" data-folder-label="reconnect" type="button" hidden></button>
-      <button id="sync-library-folder" class="secondary" data-folder-label="syncNow" type="button" hidden></button>
-      <button id="disconnect-library-folder" class="text-button" data-folder-label="disconnect" type="button" hidden></button>
-      <label id="import-library-folder-label" class="file-button"><span data-folder-label="folderImport"></span><input id="import-library-folder" type="file" webkitdirectory multiple></label>
+      <button id="choose-library-folder" class="secondary command" type="button"><svg class="command-icon" aria-hidden="true" focusable="false"><use href="#icon-folder"/></svg><span data-folder-label="choose"></span></button>
+      <button id="reconnect-library-folder" class="secondary command" type="button" hidden><svg class="command-icon" aria-hidden="true" focusable="false"><use href="#icon-link"/></svg><span data-folder-label="reconnect"></span></button>
+      <button id="sync-library-folder" class="secondary command" type="button" hidden><svg class="command-icon" aria-hidden="true" focusable="false"><use href="#icon-refresh"/></svg><span data-folder-label="syncNow"></span></button>
+      <button id="disconnect-library-folder" class="text-button command" type="button" hidden><svg class="command-icon" aria-hidden="true" focusable="false"><use href="#icon-close"/></svg><span data-folder-label="disconnect"></span></button>
+      <label id="import-library-folder-label" class="file-button command"><svg class="command-icon" aria-hidden="true" focusable="false"><use href="#icon-upload"/></svg><span data-folder-label="folderImport"></span><input id="import-library-folder" type="file" webkitdirectory multiple></label>
     </div>
     <p id="library-folder-status" class="hint" role="status"></p>`;
   const $ = id => section.querySelector("#" + id);

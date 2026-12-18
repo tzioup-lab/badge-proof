@@ -50,6 +50,40 @@ async function checkToolbar(page, {width, height}) {
   assert.deepEqual(controls.clipped, [], "the labelled actions remain visible and unobscured while scrolled");
 }
 
+const commandGroups = {
+  ".board-slot-actions": ["copy-slot", "paste-slot", "remove"],
+  ".board-sheet-actions": ["undo-board", "redo-board", "clear"],
+};
+
+async function checkCommandIcons(page) {
+  const workspaceCommands = [
+    "start-walkthrough", "help", "settings", "previous-page", "next-page", "export", "print",
+    "expand-gallery", "build-batch", "edit-design",
+    ...Object.values(commandGroups).flat(),
+  ];
+  const namedCommands = page.getByRole("button", {name: /\p{L}/u});
+  for (const id of workspaceCommands) {
+    const command = page.locator("#" + id);
+    const icon = command.locator('svg.command-icon[aria-hidden="true"]');
+    assert.equal(await icon.count(), 1, id + " has one decorative icon");
+    assert.equal(await icon.isVisible(), true, id + " displays its icon");
+    assert.equal(await command.and(namedCommands).count(), 1, id + " has a readable accessible name");
+  }
+  for (const id of ["undo-editor", "redo-editor"]) {
+    assert.equal(await page.locator('#' + id + ' svg.command-icon[aria-hidden="true"]').count(), 1,
+      id + " keeps its icon while the editor is closed");
+  }
+}
+
+async function checkBoardCommandWidth(page) {
+  const clipped = await page.evaluate(ids => ids.filter(id => {
+    const command = document.getElementById(id);
+    const bounds = command.getBoundingClientRect();
+    return !bounds.width || bounds.left < 0 || bounds.right > innerWidth || command.scrollWidth > command.clientWidth + 1;
+  }), Object.values(commandGroups).flat());
+  assert.deepEqual(clipped, [], "the labelled slot and sheet commands fit in the narrow viewport");
+}
+
 module.exports = async function checkWorkspace(browser, base, artifacts) {
   const context = await browser.newContext({viewport: {width: 1280, height: 720}});
   const page = await context.newPage();
@@ -57,9 +91,23 @@ module.exports = async function checkWorkspace(browser, base, artifacts) {
   try {
     await page.goto(base);
     await ready();
+    for (const [group, ids] of Object.entries(commandGroups)) {
+      for (const id of ids) {
+        assert.equal(await page.locator(group + " #" + id).count(), 1, id + " is in its command group");
+      }
+    }
+    assert.equal(await page.locator("#remove").isEnabled(), false);
+    assert.equal(await page.locator("#clear").isEnabled(), false);
     await page.locator("#files").setInputFiles(await designs(page));
     await ready();
     assert.equal(await page.locator(".asset").count(), 60);
+    assert.equal(await page.locator("#remove").isEnabled(), true);
+    assert.equal(await page.locator("#clear").isEnabled(), true);
+    await checkCommandIcons(page);
+    await page.locator("#add-page").click();
+    assert.equal(await page.locator("#remove").isEnabled(), false, "an empty slot cannot be cleared");
+    assert.equal(await page.locator("#clear").isEnabled(), true, "placements on other pages can still be cleared");
+    await page.locator("#previous-page").click();
     await page.locator(".slot").nth(2).click();
     const libraryCount = await visibleThumbnails(page);
     const expand = page.locator("#expand-gallery");
@@ -92,6 +140,7 @@ module.exports = async function checkWorkspace(browser, base, artifacts) {
     await checkToolbar(page, {width: 1280, height: 720});
     await page.screenshot({path: path.join(artifacts, "workspace-scrolled.png")});
     await checkToolbar(page, {width: 320, height: 568});
+    await checkBoardCommandWidth(page);
     await page.screenshot({path: path.join(artifacts, "workspace-scrolled-mobile.png")});
     await page.locator("#help").click();
     await page.locator("#help-settings").click();
@@ -103,12 +152,15 @@ module.exports = async function checkWorkspace(browser, base, artifacts) {
     await page.locator("#language").selectOption("en");
     assert.equal(await page.locator("#app-settings-title").innerText(), "Settings");
     await page.locator("#close-settings").click();
+    assert.equal(await page.locator("#start-walkthrough").and(page.getByRole("button", {name: "Guided walkthrough"})).count(), 1);
+    await checkCommandIcons(page);
+    await checkBoardCommandWidth(page);
     await expand.click();
     await gallery.waitFor();
     const overflow = await gallery.evaluate(node => node.scrollWidth > node.clientWidth);
     assert.equal(overflow, false, "expanded gallery fits the narrow viewport");
     await page.locator("#close-gallery").click();
-    console.log("PASS: fixed workspace actions, expanded 60-design gallery, preserved filters and board selection, bilingual Settings.");
+    console.log("PASS: fixed workspace actions and bilingual icons, scoped board controls, expanded 60-design gallery, preserved filters and board selection, bilingual Settings.");
   } finally {
     await context.close();
   }

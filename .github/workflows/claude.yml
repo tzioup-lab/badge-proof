@@ -3,10 +3,6 @@ on:
   issue_comment:
     types: [created]
 
-concurrency:
-  group: claude-feedback-${{ github.event.issue.number }}
-  cancel-in-progress: false
-
 jobs:
   claude:
     if: >-
@@ -14,6 +10,9 @@ jobs:
       (startsWith(github.event.comment.body, '@claude ') ||
        (startsWith(github.event.comment.body, '<!-- badge-proof:message:') &&
         contains(github.event.comment.body, '@claude Please help with this Badge Proof report.')))
+    concurrency:
+      group: claude-feedback-${{ github.event.issue.number }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

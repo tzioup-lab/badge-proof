@@ -19,7 +19,7 @@ const COPY = {
   title: ["Titre", "Title"],
   detail: ["Qu’avez-vous observé ou que faudrait-il changer ?", "What happened or what should change?"],
   agent: ["Suite à donner", "Next step"],
-  codex: ["Demander à Codex", "Ask Codex"],
+  codex: ["Préparer pour Codex", "Prepare for Codex"],
   claude: ["Demander à Claude", "Ask Claude"],
   noAgent: ["Enregistrer seulement", "File only"],
   submit: ["Envoyer le signalement", "Send feedback"],
@@ -42,6 +42,8 @@ const COPY = {
   missing: ["Ce signalement n’est plus disponible.", "This report is no longer available."],
   approvalUnavailable: ["L’approbation n’est pas encore configurée.", "Release approval has not been configured."],
   filed: ["Enregistré", "Filed"],
+  handoff: ["Démarrez ou reprenez une tâche Codex Cloud avec le lien du ticket.",
+    "Start or resume a Codex Cloud task with the issue link."],
   queued: ["En attente de l’agent", "Waiting for agent"],
   working: ["L’agent a pris le signalement en charge", "Agent acknowledged"],
   unacknowledged: ["L’agent n’a pas encore répondu", "No agent acknowledgement yet"],
@@ -76,6 +78,8 @@ function save(key, value) {
     else localStorage.removeItem(key);
   } catch { /* The current tab still works when storage is disabled. */ }
 }
+
+const pendingAgentStage = agent => agent === "codex" ? "handoff" : "queued";
 
 export function startFeedback({getLanguage, getVersion}) {
   if (location.origin !== LIVE_ORIGIN || !RELAY.startsWith("https://")) return;
@@ -245,8 +249,8 @@ export function startFeedback({getLanguage, getVersion}) {
       selected = result.number;
       composer.open = false;
       list({reports: [result, ...reports.filter(report => report.number !== result.number)]});
-      showReport({...result, agent: result.agentRequested ? fields.agent : null,
-        stage: result.agentRequested ? "queued" : "filed", messages: []});
+      const agent = result.agentRequested ? fields.agent : null;
+      showReport({...result, agent, stage: agent ? pendingAgentStage(agent) : "filed", messages: []});
       setStatus(fields.agent && !result.agentRequested ? "requestFailed" : "sent");
     });
   };
@@ -274,7 +278,7 @@ export function startFeedback({getLanguage, getVersion}) {
       previousReply = key;
       await request("/" + id + "/reply", {...reply, id: replyId});
       replyForm.elements.detail.value = "";
-      showReport({...current, agent: reply.agent, stage: "queued"});
+      showReport({...current, agent: reply.agent, stage: pendingAgentStage(reply.agent)});
       setStatus("replySent");
     }).then(refresh);
   };

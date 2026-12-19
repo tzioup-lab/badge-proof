@@ -10,6 +10,9 @@ const CATEGORIES = {bug: "Bug", observation: "Observation", idea: "Idea"};
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const SHA = /^[0-9a-f]{40}$/;
 const CHECKS = "check.yml";
+const CODEX_REPLY = "<!-- badge-proof:codex-reply -->";
+const ACKNOWLEDGED = "<!-- badge-proof:acknowledged -->";
+const NEEDS_ANSWER = "<!-- badge-proof:needs-answer -->";
 const encoder = new TextEncoder();
 const json = (body, status = 200) => Response.json(body, {status, headers: {"Cache-Control": "no-store"}});
 const text = (value, max) => typeof value === "string" && value.trim().length <= max ? value.trim() : "";
@@ -90,14 +93,20 @@ async function issueComments(env, id) {
 async function askAgent(env, issue, {id, agent, detail}, comments) {
   const marker = messageMarker(id, agent);
   if (comments.some(comment => comment.user?.login === env.GITHUB_OPERATOR && comment.body?.startsWith(marker))) return;
+  const instructions = agent === "codex" ? [
+    "Start or resume a Codex Cloud task with " + issueUrl(issue) + " and ask Codex to follow this request.",
+    "Codex, read the report and the maintainer’s replies. Acknowledge the report on this issue before working. " +
+      "Start each issue reply with `" + CODEX_REPLY + "`. Include `" + ACKNOWLEDGED + "` in the acknowledgement.",
+  ] : ["@claude Please help with this Badge Proof report. Use the report and the maintainer’s replies for context."];
   await github(env, "/issues/" + issue + "/comments", "POST", {
     body: [
       marker,
-      "@" + agent + " Please help with this Badge Proof report. Use the report and the maintainer’s replies for context.",
-      "If a decision is needed, ask one focused question in this issue and include the marker " +
-        "<!--" + " badge-proof:needs-answer -->" + " in your reply. Wait for the answer in that case.",
-      "When the change is clear, implement it on a branch in this repository and open a pull request against main. " +
-        "Use ‘Closes #" + issue + "’ in the PR body, run the relevant checks and leave the merge to the maintainer.",
+      ...instructions,
+      "If a decision is needed, ask one focused question in this issue and include the marker `" +
+        NEEDS_ANSWER + "` in your reply. Wait for the answer in that case.",
+      "If the report only asks for a reply, stop after posting it. Otherwise, when the change is clear, implement it " +
+        "on a branch in this repository and open or update a pull request against main. Use `Closes #" + issue +
+        "` in the PR body, run the relevant checks and leave the merge to the maintainer.",
       detail ? "Maintainer’s reply:\n\n" + quoted(detail) : "",
     ].filter(Boolean).join("\n\n"),
   });
@@ -164,6 +173,12 @@ async function stageForPull(env, pull) {
   return pull.draft ? "draft" : "preview";
 }
 
+function commentingAgent(comment, env) {
+  const login = comment.user?.login;
+  if (login === env.GITHUB_OPERATOR && comment.body?.startsWith(CODEX_REPLY)) return "codex";
+  return [...AGENTS].find(([, allowed]) => allowed === login)?.[0];
+}
+
 async function detail(env, issue, origin) {
   const [comments, pulls] = await Promise.all([
     issueComments(env, issue.number),
@@ -174,28 +189,32 @@ async function detail(env, issue, origin) {
     /^<!-- badge-proof:message:[a-f0-9-]+:(codex|claude) -->/.test(comment.body ?? ""));
   const agent = request?.body.match(/^<!-- badge-proof:message:[a-f0-9-]+:(codex|claude) -->/)?.[1] ?? null;
   const agentLogin = AGENTS.get(agent);
-  const response = agent && chronological.findLast(comment => comment.id > request.id && comment.user?.login === agentLogin);
+  const response = agent && chronological.findLast(comment => comment.id > request.id &&
+    commentingAgent(comment, env) === agent);
   const recorded = pulls.filter(pull => linked(pull, issue.number));
   const pull = recorded.find(candidate => candidate.state === "open") ?? recorded.find(candidate => candidate.merged_at);
   let stage = issue.state === "closed" ? "closed" : "filed";
   if (pull) stage = await stageForPull(env, pull);
   else if (stage !== "closed" && response) {
-    stage = response.body.includes("<!-- badge-proof:needs-answer -->") ? "needsAnswer" : "replied";
+    if (response.body.includes(NEEDS_ANSWER)) stage = "needsAnswer";
+    else stage = response.body.includes(ACKNOWLEDGED) ? "working" : "replied";
   } else if (stage !== "closed" && request) {
     const reactions = request.reactions?.eyes
       ? await github(env, "/issues/comments/" + request.id + "/reactions?content=eyes") : [];
     const acknowledged = reactions.some(reaction => reaction.user?.login === agentLogin);
-    const overdue = Date.now() - Date.parse(request.created_at) > 5 * 60 * 1000;
-    stage = acknowledged ? "working" : overdue ? "unacknowledged" : "queued";
+    if (acknowledged) stage = "working";
+    else if (agent === "codex") stage = "handoff";
+    else stage = Date.now() - Date.parse(request.created_at) > 5 * 60 * 1000 ? "unacknowledged" : "queued";
   }
-  const messages = chronological.filter(comment =>
-    [...AGENTS.values()].includes(comment.user?.login) ||
-    comment.user?.login === env.GITHUB_OPERATOR && comment.body?.startsWith("<!-- badge-proof:message:")
-  ).slice(-12).map(comment => {
-    const provider = [...AGENTS].find(([, login]) => login === comment.user?.login)?.[0] ?? null;
-    const body = provider ? comment.body : comment.body.split("\n\nMaintainer’s reply:\n\n")[1];
+  const messages = chronological.map(comment => {
+    const provider = commentingAgent(comment, env) ?? null;
+    const maintainerReply = comment.user?.login === env.GITHUB_OPERATOR &&
+      comment.body?.startsWith("<!-- badge-proof:message:");
+    let body;
+    if (provider) body = comment.body;
+    else if (maintainerReply) body = comment.body.split("\n\nMaintainer’s reply:\n\n")[1];
     return {agent: provider, text: (body ?? "").replace(/<!--[\s\S]*?-->/g, "").trim().slice(0, 2600)};
-  }).filter(message => message.text);
+  }).filter(message => message.text).slice(-12);
   const ready = stage === "preview" || stage === "draft";
   return {...project(issue), agent, stage, messages, pull: pull ? {
     number: pull.number,

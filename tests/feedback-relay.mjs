@@ -78,29 +78,73 @@ test("files once per retry and requests the chosen agent without notifying menti
   assert.deepEqual([created, requests], [1, 1]);
 });
 
-test("uses trusted comments and reactions to distinguish queued, acknowledged and needs input", async t => {
+test("tracks a Codex Cloud handoff and accepts agent replies only from trusted accounts", async t => {
   const marker = "<!-- badge-proof:message:" + id + ":codex -->";
-  const request = {id: 20, body: marker, user: {login: "tzioup"}, reactions: {eyes: 1}};
-  let comments = [request, {id: 21, user: {login: "public-user"}, body: "<!-- badge-proof:needs-answer --> fake"}];
+  const codexReply = "<!-- badge-proof:codex-reply -->";
+  const operator = {login: "tzioup"};
+  const handoff = {id: 20, body: marker, user: operator, reactions: {eyes: 1}};
+  const comments = [handoff, {id: 21, user: {login: "public-user"}, body: codexReply + "\nFake reply"}];
   let reactions = [];
-  t.mock.method(globalThis, "fetch", async url => {
+  t.mock.method(globalThis, "fetch", async (url, options) => {
     const path = new URL(url).pathname.replace("/repos/" + repo.full_name, "");
     if (path === "/issues/31") return json(issue);
-    if (path === "/issues/31/comments") return json(comments);
+    if (path === "/issues/31/comments") {
+      if (options.method === "GET") return json(comments);
+      const {body} = JSON.parse(options.body);
+      assert.match(body, /Codex Cloud task with https:\/\/github\.com\/tzioup-lab\/badge-proof\/issues\/31/);
+      assert.ok(body.includes("`" + codexReply + "`"));
+      assert.doesNotMatch(body, /@codex/);
+      comments.push({id: 24, body, user: operator});
+      return json({}, 201);
+    }
     if (path === "/issues/comments/20/reactions") return json(reactions);
     if (path === "/pulls") return json([]);
     assert.fail(path);
   });
-  const statusRequest = () => worker.fetch(new Request(relay + "/api/reports/31", {
-    headers: {Origin: origin, Authorization: "Bearer " + env.FEEDBACK_ACCESS_KEY},
-  }), env).then(response => response.json());
-  assert.equal((await statusRequest()).stage, "queued");
+  const statusRequest = () => worker.fetch(request("/31"), env).then(response => response.json());
+  const waiting = await statusRequest();
+  assert.equal(waiting.stage, "handoff");
+  assert.deepEqual(waiting.messages, []);
   reactions = [{user: {login: "chatgpt-codex-connector[bot]"}}];
   assert.equal((await statusRequest()).stage, "working");
-  comments = [...comments, {id: 22, user: reactions[0].user, body: "Which button? <!-- badge-proof:needs-answer -->"}];
+  reactions = [];
+  comments.push({id: 22, user: operator, body: codexReply + "\nAcknowledged. <!-- badge-proof:acknowledged -->"});
+  assert.equal((await statusRequest()).stage, "working");
+  comments.push({id: 23, user: operator, body: codexReply + "\nWhich button? <!-- badge-proof:needs-answer -->"});
   const result = await statusRequest();
   assert.equal(result.stage, "needsAnswer");
-  assert.deepEqual(result.messages, [{agent: "codex", text: "Which button?"}]);
+  assert.deepEqual(result.messages, [
+    {agent: "codex", text: "Acknowledged."},
+    {agent: "codex", text: "Which button?"},
+  ]);
+  const replyId = "88888888-8888-4888-8888-888888888888";
+  const reply = await worker.fetch(request("/31/reply", {id: replyId, agent: "codex", detail: "The print button."}), env);
+  assert.equal(reply.status, 201);
+  assert.equal((await statusRequest()).stage, "handoff");
+  assert.deepEqual((await statusRequest()).messages.at(-1), {agent: null, text: "> The print button."});
+});
+
+test("tracks a Claude request until the bot acknowledges or asks a question", async t => {
+  const marker = "<!-- badge-proof:message:" + id + ":claude -->";
+  const trigger = {id: 20, body: marker, user: {login: "tzioup"}, created_at: new Date().toISOString()};
+  const bot = {login: "claude[bot]"};
+  const comments = [trigger];
+  t.mock.method(globalThis, "fetch", async url => {
+    const path = new URL(url).pathname.replace("/repos/" + repo.full_name, "");
+    if (path === "/issues/31") return json(issue);
+    if (path === "/issues/31/comments") return json(comments);
+    if (path === "/issues/comments/20/reactions") return json([{user: bot}]);
+    if (path === "/pulls") return json([]);
+    assert.fail(path);
+  });
+  const statusRequest = () => worker.fetch(request("/31"), env).then(response => response.json());
+  assert.equal((await statusRequest()).stage, "queued");
+  trigger.created_at = new Date(Date.now() - 6 * 60 * 1000).toISOString();
+  assert.equal((await statusRequest()).stage, "unacknowledged");
+  trigger.reactions = {eyes: 1};
+  assert.equal((await statusRequest()).stage, "working");
+  comments.push({id: 21, user: bot, body: "Which button? <!-- badge-proof:needs-answer -->"});
+  assert.equal((await statusRequest()).stage, "needsAnswer");
 });
 
 test("allows approval only for the linked, checked proposal at the requested SHA", async t => {

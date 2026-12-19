@@ -3,6 +3,7 @@
 ## 0.6.0 - 2026-12-19
 
 - File and track feedback from Badge Proof, reply to an agent, and preview and approve a checked update when the feedback service is connected.
+- Prepare a report for a Codex Cloud task and follow its replies from Badge Proof.
 
 ## 0.5.1 - 2026-12-19
 

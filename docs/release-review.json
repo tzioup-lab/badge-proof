@@ -1,11 +1,11 @@
 {
-  "build": "0.6.0-2211c4805910",
+  "build": "0.6.0-2ee6a131f041",
   "tour": {
     "status": "reviewed-no-change",
-    "notes": "The feedback control is independent of the sheet and library walkthrough in French and English."
+    "notes": "The browser checks exercised all six tour steps in French and English with the feedback changes."
   },
   "help": {
     "status": "reviewed-no-change",
-    "notes": "The Feedback panel has its own instructions. Help and Settings retain the existing backup and update controls."
+    "notes": "The browser checks verified the French and English Help entries and Settings links. The Feedback panel provides the Codex handoff instructions."
   }
 }

@@ -26,7 +26,7 @@ const {chromium} = require("playwright");
       if (!url.pathname.startsWith("/badge-proof/")) return route.fulfill({status: 404});
       return file(route, url.pathname.slice("/badge-proof/".length));
     });
-    let reports = [], stage = "queued", sent, posted, approved, attempts = 0;
+    let reports = [], stage = "handoff", sent, posted, approved, attempts = 0;
     const report = {number: 31, title: "Unable to place design", url: "https://github.com/tzioup-lab/badge-proof/issues/31"};
     await context.route(relay + "/**", route => {
       const req = route.request();
@@ -51,7 +51,7 @@ const {chromium} = require("playwright");
           return json({...report, agentRequested: true}, 201);
         case "GET /api/reports/31":
           return json({...report, stage, agent: "codex",
-            messages: [{agent: "codex", text: "Which button do you mean?"}],
+            messages: stage === "needsAnswer" ? [{agent: "codex", text: "Which button do you mean?"}] : [],
             pull: stage === "preview" ? {number: 42, sha, preview: review, canApprove: true} : null});
         case "POST /api/reports/31/reply":
           posted = req.postDataJSON();
@@ -77,29 +77,39 @@ const {chromium} = require("playwright");
     assert.equal(await page.getByLabel("Titre", {exact: true}).inputValue(), report.title);
     const first = sent;
     await page.getByRole("button", {name: "Envoyer le signalement"}).click();
-    await page.getByText("En attente de l’agent", {exact: true}).waitFor();
+    await page.getByText("Démarrez ou reprenez une tâche Codex Cloud avec le lien du ticket.", {exact: true}).waitFor();
+    assert.equal(await page.getByRole("link", {name: "Ticket GitHub"}).getAttribute("href"), report.url);
     assert.deepEqual(sent, first);
     assert.deepEqual({agent: sent.agent, detail: sent.detail, language: sent.language},
       {agent: "codex", detail: "Synthetic steps to reproduce.", language: "fr"});
+    await page.locator("#feedback-close").click();
+    await page.locator("#settings").click();
+    await page.locator("#language").selectOption("en");
+    await page.locator("#close-settings").click();
+    await page.getByRole("button", {name: "Feedback", exact: true}).click();
+    await page.getByText("Start or resume a Codex Cloud task with the issue link.", {exact: true}).waitFor();
+    stage = "working";
+    await page.getByRole("button", {name: "Refresh"}).click();
+    await page.getByText("Agent acknowledged", {exact: true}).waitFor();
     stage = "needsAnswer";
-    await page.getByRole("button", {name: "Actualiser"}).click();
+    await page.getByRole("button", {name: "Refresh"}).click();
     await page.getByText("Which button do you mean?").waitFor();
-    await page.getByLabel("Votre réponse", {exact: true}).fill("The synthetic button.");
-    await page.getByRole("button", {name: "Envoyer la réponse"}).click();
-    await page.getByText("Aperçu prêt", {exact: true}).waitFor();
+    await page.getByLabel("Your reply", {exact: true}).fill("The synthetic button.");
+    await page.getByRole("button", {name: "Send reply"}).click();
+    await page.getByText("Preview ready", {exact: true}).waitFor();
     assert.equal(posted.detail, "The synthetic button.");
-    assert.equal(await page.getByRole("button", {name: "Approuver le déploiement"}).isDisabled(), true);
+    assert.equal(await page.getByRole("button", {name: "Approve deployment"}).isDisabled(), true);
     const popup = page.waitForEvent("popup");
-    await page.getByRole("link", {name: "Ouvrir l’aperçu"}).click();
+    await page.getByRole("link", {name: "Open preview"}).click();
     const candidate = await popup;
     await candidate.getByText("Version d’essai · abababababab", {exact: true}).waitFor();
     assert.equal(await candidate.getByRole("button", {name: "Signaler", exact: true}).isVisible(), false);
     await candidate.close();
     page.once("dialog", dialog => dialog.accept());
-    await page.getByRole("button", {name: "Approuver le déploiement"}).click();
-    await page.getByText("Déploiement en cours", {exact: true}).waitFor();
+    await page.getByRole("button", {name: "Approve deployment"}).click();
+    await page.getByText("Publishing", {exact: true}).waitFor();
     assert.deepEqual(approved, {pull: 42, sha});
-    console.log("PASS: localized feedback, retry, agent question, reply, isolated preview and approval.");
+    console.log("PASS: bilingual Codex handoff, retry, acknowledgement, clarification, isolated preview and approval.");
   } finally {
     await browser.close();
     fs.rmSync(directory, {recursive: true, force: true});

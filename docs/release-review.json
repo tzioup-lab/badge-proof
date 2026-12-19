@@ -1,11 +1,11 @@
 {
-  "build": "0.5.1-cfc25188e553",
+  "build": "0.6.0-94698dba62b2",
   "tour": {
     "status": "reviewed-no-change",
-    "notes": "The French and English steps retain their targets and instructions. Tour buttons keep their translated labels alongside the new icons."
+    "notes": "The feedback control is independent of the sheet and library walkthrough in French and English."
   },
   "help": {
-    "status": "updated",
-    "notes": "Both languages identify the new locations for clearing a circle and clearing all pages for the current badge size."
+    "status": "reviewed-no-change",
+    "notes": "The Feedback panel has its own instructions. Help and Settings retain the existing backup and update controls."
   }
 }

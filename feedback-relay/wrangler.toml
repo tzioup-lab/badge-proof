@@ -1,0 +1,17 @@
+name = "badge-proof-feedback"
+main = "worker.mjs"
+compatibility_date = "2026-12-19"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[vars]
+APP_ORIGIN = "https://tzioup-lab.github.io"
+GITHUB_OPERATOR = "tzioup"
+
+[[durable_objects.bindings]]
+name = "SUBMISSIONS"
+class_name = "Submission"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Submission"]

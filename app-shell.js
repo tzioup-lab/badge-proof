@@ -7,16 +7,19 @@ window.addEventListener("beforeinstallprompt", event => {
 
 export async function startShell({local, t, canReload}) {
   const $ = selector => document.querySelector(selector);
+  const candidate = document.documentElement.dataset.feedbackPreview;
   let registration;
   let dismissed = false;
   let requestedReload = false;
   let message = local ? "localUpdates" : "checkingUpdates";
   const render = () => {
-    $("#app-version").textContent = "v" + (BUILD.startsWith("__") ? "0.5.1" : BUILD.split("-")[0]);
-    $("#shell-status").textContent = t(message);
+    $("#app-version").textContent = "v" + (BUILD.startsWith("__") ? "0.6.0" : BUILD.split("-")[0]);
+    $("#shell-status").textContent = candidate ? t("feedbackPreview") : t(message);
+    $("#feedback-preview-banner").hidden = !candidate;
+    if (candidate) $("#feedback-preview-banner").textContent = t("feedbackPreview") + " · " + candidate;
     $("#update-banner").hidden = !registration?.waiting || dismissed;
     $("#update-text").textContent = t(message === "finishWork" ? "finishWork" : "updateReady");
-    $("#install-app").hidden = local || !pendingInstall;
+    $("#install-app").hidden = local || Boolean(candidate) || !pendingInstall;
     $("#check-updates").disabled = local || !registration;
   };
   $("#dismiss-update").onclick = () => {dismissed = true; render();};
@@ -43,7 +46,7 @@ export async function startShell({local, t, canReload}) {
     } catch {message = "offlineUpdate";}
     render();
   };
-  if (local || !("serviceWorker" in navigator)) {
+  if (candidate || local || !("serviceWorker" in navigator)) {
     if (!local) message = "offlineUpdate";
     render(); return {render};
   }

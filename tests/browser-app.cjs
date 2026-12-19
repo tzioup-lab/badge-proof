@@ -368,7 +368,7 @@ async function restore(page, file) {
     await other.locator(".url-import summary").click();
     await other.locator("#design-url").fill("https://example.com/unfinished-input");
     const nextSource = path.join(temp, "next-source"); fs.mkdirSync(nextSource);
-    for (const name of ["build_site.py", "package.json", "index.html", "composer.js", "composer.css", "presets.js", "quality.js", "library-store.js", "backup.js", "archive.js", "folder-access.js", "folder-sync.js", "storage-settings.js", "automatic-backup.js", "app-shell.js", "guidance.js", "colour-sampler.js", "service-worker.js", "manifest.webmanifest", "vendor", "icons"]) {
+    for (const name of ["build_site.py", "package.json", "index.html", "composer.js", "composer.css", "presets.js", "quality.js", "library-store.js", "backup.js", "archive.js", "folder-access.js", "folder-sync.js", "storage-settings.js", "automatic-backup.js", "app-shell.js", "feedback.js", "guidance.js", "colour-sampler.js", "service-worker.js", "manifest.webmanifest", "vendor", "icons"]) {
       fs.cpSync(path.join(root, name), path.join(nextSource, name), {recursive: true});
     }
     const pkg = JSON.parse(fs.readFileSync(path.join(nextSource, "package.json"))); pkg.version = versionAfter(1);

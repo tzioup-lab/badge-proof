@@ -4,6 +4,7 @@ import {inspectPDFPage, qualityAtSize} from "./quality.js";
 import {openLibrary, importURL, base64Bytes, isBackgroundColour} from "./library-store.js";
 import {makeBackup, readBackup} from "./backup.js";
 import {startShell} from "./app-shell.js";
+import {startFeedback} from "./feedback.js";
 import {startGuidance} from "./guidance.js";
 import {createColourSampler} from "./colour-sampler.js";
 import {startStorageSettings} from "./storage-settings.js";
@@ -31,8 +32,10 @@ let stagedBackup;
 let guidance;
 let storageSettings;
 let automaticBackups;
+let feedback;
 const translations = {
   title: ["Composer une planche", "Compose a print sheet"],
+  feedbackPreview: ["Version d’essai", "Preview build"],
   language: ["Langue", "Language"],
   library: ["Bibliothèque", "Library"],
   expandGallery: ["Agrandir la galerie", "Expand gallery"],
@@ -747,6 +750,7 @@ function render() {
   $("#import-backup").disabled = busy || !library;
   $("#pick-backup").disabled = busy || !library;
   shell?.render();
+  feedback?.render();
   guidance?.render();
   storageSettings?.render();
   automaticBackups?.render();
@@ -1710,6 +1714,7 @@ $("#protect-storage").onclick = async () => {
   const granted = navigator.storage?.persist ? await navigator.storage.persist().catch(() => false) : false;
   $("#backup-status").textContent = t(granted ? "storageProtected" : "storageNotProtected");
 };
+feedback = startFeedback({getLanguage: () => language, getVersion: () => $("#app-version").textContent.slice(1)});
 window.addEventListener("beforeprint", () => {printing = true;});
 window.addEventListener("afterprint", () => {printing = false;});
 await work(t("loading"), async () => {

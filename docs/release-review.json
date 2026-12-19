@@ -1,11 +1,11 @@
 {
-  "build": "0.5.1-cfc25188e553",
+  "build": "0.6.0-2ee6a131f041",
   "tour": {
     "status": "reviewed-no-change",
-    "notes": "The French and English steps retain their targets and instructions. Tour buttons keep their translated labels alongside the new icons."
+    "notes": "The browser checks exercised all six tour steps in French and English with the feedback changes."
   },
   "help": {
-    "status": "updated",
-    "notes": "Both languages identify the new locations for clearing a circle and clearing all pages for the current badge size."
+    "status": "reviewed-no-change",
+    "notes": "The browser checks verified the French and English Help entries and Settings links. The Feedback panel provides the Codex handoff instructions."
   }
 }

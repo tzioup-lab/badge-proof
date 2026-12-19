@@ -56,7 +56,7 @@ async function github(env, path, method = "GET", data, token = env.GITHUB_FEEDBA
       "User-Agent": "Badge-Proof-Feedback",
     },
     body: data === undefined ? undefined : JSON.stringify(data),
-    redirect: "error",
+    redirect: "manual",
     signal: AbortSignal.timeout(10000),
   });
   if (response.status === 404) fail(404, "missing");
@@ -264,7 +264,7 @@ async function review(request, url) {
     return new Response(null, {status: 404});
   }
   const asset = await fetch("https://raw.githubusercontent.com/" + REPO + "/" + sha + "/" + filename, {
-    redirect: "error", signal: AbortSignal.timeout(8000),
+    redirect: "manual", signal: AbortSignal.timeout(8000),
   });
   if (!asset.ok) return new Response(null, {status: asset.status === 404 ? 404 : 502});
   const body = filename === "index.html"

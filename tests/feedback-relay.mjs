@@ -142,6 +142,7 @@ test("serves only candidate app assets and does not send GitHub credentials to t
   t.mock.method(globalThis, "fetch", async (url, options) => {
     assert.equal(url, "https://raw.githubusercontent.com/" + repo.full_name + "/" + sha + "/index.html");
     assert.equal(options.headers, undefined);
+    assert.equal(options.redirect, "manual");
     return new Response('<!doctype html><html lang="fr"><head></head><body></body></html>');
   });
   const result = await worker.fetch(new Request(relay + "/review/" + sha + "/"), env);
@@ -150,4 +151,13 @@ test("serves only candidate app assets and does not send GitHub credentials to t
   for (const file of ["package.json", "service-worker.js", "vendor/../test-results/a.png"]) {
     assert.equal((await worker.fetch(new Request(relay + "/review/" + sha + "/" + file), env)).status, 404);
   }
+});
+
+test("does not follow a GitHub preview redirect", async t => {
+  t.mock.method(globalThis, "fetch", async (_url, options) => {
+    assert.equal(options.redirect, "manual");
+    return new Response(null, {status: 302, headers: {Location: "https://other.example/"}});
+  });
+  const result = await worker.fetch(new Request(relay + "/review/" + sha + "/"), env);
+  assert.equal(result.status, 502);
 });

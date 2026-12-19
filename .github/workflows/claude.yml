@@ -7,6 +7,7 @@ jobs:
   claude:
     if: >-
       github.actor == 'tzioup' &&
+      github.triggering_actor == 'tzioup' &&
       (startsWith(github.event.comment.body, '@claude ') ||
        (startsWith(github.event.comment.body, '<!-- badge-proof:message:') &&
         contains(github.event.comment.body, '@claude Please help with this Badge Proof report.')))

@@ -3,6 +3,23 @@ on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: python3 build_site.py
+      - run: python3 check_release.py dist
+  feedback:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '22'
+      - run: node --test tests/feedback-relay.mjs
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/feedback-browser.cjs
   browser:
     runs-on: ubuntu-latest
     steps:

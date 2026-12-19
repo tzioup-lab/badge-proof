@@ -49,6 +49,7 @@
     <div class="header-actions">
       <button id="start-walkthrough" class="secondary command"><svg class="command-icon" aria-hidden="true" focusable="false"><use href="#icon-tour"/></svg><span class="command-label">Visite guidée</span></button>
       <button id="help" class="secondary command" aria-haspopup="dialog" aria-controls="app-help"><svg class="command-icon" aria-hidden="true" focusable="false"><use href="#icon-help"/></svg><span class="command-label" data-t="help">Aide</span></button>
+      <button id="feedback" class="secondary command" type="button" aria-haspopup="dialog" aria-controls="app-feedback" hidden>Signaler</button>
       <button id="settings" class="secondary command" aria-haspopup="dialog" aria-controls="app-settings"><svg class="command-icon" aria-hidden="true" focusable="false"><use href="#icon-settings"/></svg><span class="command-label" data-t="settings">Réglages</span></button>
     </div>
   </div>
@@ -59,6 +60,7 @@
   </div>
   <section id="update-banner" class="update-banner" role="status" hidden><p id="update-text" data-t="updateReady">Une nouvelle version est prête.</p><button id="apply-update" class="primary command"><svg class="command-icon" aria-hidden="true" focusable="false"><use href="#icon-refresh"/></svg><span class="command-label" data-t="applyUpdate">Recharger avec la nouvelle version</span></button><button id="dismiss-update" class="secondary" data-t="later">Plus tard</button></section>
 </header>
+<p id="feedback-preview-banner" class="preview-banner" role="status" hidden></p>
 <p id="storage-error" class="fatal-error" role="alert" hidden></p>
 <main inert>
   <details class="library-panel" id="library-disclosure" open>
@@ -216,6 +218,69 @@
     </div>
     <p id="shell-status" class="hint" role="status"></p>
   </section>
+</dialog>
+<dialog id="app-feedback" aria-labelledby="feedback-heading">
+  <header class="feedback-header">
+    <h2 id="feedback-heading" data-feedback-text="heading">Signalements</h2>
+    <button id="feedback-close" class="secondary" type="button" data-feedback-text="close">Fermer</button>
+  </header>
+  <p id="feedback-notice" class="hint" role="status"></p>
+  <form id="feedback-connect" class="feedback-form">
+    <label><span data-feedback-text="key">Clé d’accès aux signalements</span><input name="key" type="password" autocomplete="off" required></label>
+    <button class="primary" data-feedback-text="connect">Connecter</button>
+  </form>
+  <div id="feedback-connected" hidden>
+    <details id="feedback-compose" open>
+      <summary data-feedback-text="newReport">Nouveau signalement</summary>
+      <form id="feedback-report" class="feedback-form">
+        <p class="hint" data-feedback-text="public"></p>
+        <label><span data-feedback-text="category">Type</span><select name="category">
+          <option value="bug" data-feedback-text="bug">Bug</option>
+          <option value="observation" data-feedback-text="observation">Observation</option>
+          <option value="idea" data-feedback-text="idea">Suggestion</option>
+        </select></label>
+        <label><span data-feedback-text="title">Titre</span><input name="title" maxlength="150" required></label>
+        <label><span data-feedback-text="detail">Que faudrait-il changer ?</span><textarea name="detail" rows="3" maxlength="4000" required></textarea></label>
+        <label><span data-feedback-text="agent">Suite à donner</span><select name="agent">
+          <option value="codex" data-feedback-text="codex">Préparer pour Codex</option>
+          <option value="claude" data-feedback-text="claude">Demander à Claude</option>
+          <option value="" data-feedback-text="noAgent">Enregistrer seulement</option>
+        </select></label>
+        <button class="primary" data-feedback-text="submit">Envoyer le signalement</button>
+      </form>
+    </details>
+    <section class="feedback-track">
+      <label for="feedback-reports" data-feedback-text="reports">Signalement à suivre</label>
+      <div class="feedback-toolbar">
+        <select id="feedback-reports"></select>
+        <button id="feedback-refresh" class="secondary" type="button" data-feedback-text="refresh">Actualiser</button>
+      </div>
+      <div id="feedback-tracking" hidden>
+        <p id="feedback-state" role="status"></p>
+        <a id="feedback-issue" target="_blank" rel="noopener noreferrer" data-feedback-text="issue">Ticket GitHub</a>
+        <details id="feedback-conversation" hidden>
+          <summary data-feedback-text="conversation">Échanges</summary>
+          <ul id="feedback-messages"></ul>
+        </details>
+        <form id="feedback-reply" class="feedback-form">
+          <label><span data-feedback-text="reply">Votre réponse</span><textarea name="detail" rows="2" maxlength="3000" required></textarea></label>
+          <label><span data-feedback-text="agent">Suite à donner</span><select name="agent">
+            <option value="codex" data-feedback-text="codex">Préparer pour Codex</option>
+            <option value="claude" data-feedback-text="claude">Demander à Claude</option>
+          </select></label>
+          <button class="secondary" data-feedback-text="sendReply">Envoyer la réponse</button>
+        </form>
+        <div id="feedback-release" class="feedback-release" hidden>
+          <p class="hint" data-feedback-text="previewHint"></p>
+          <div class="feedback-toolbar">
+            <a id="feedback-preview" target="_blank" rel="noopener noreferrer" data-feedback-text="openPreview">Ouvrir l’aperçu</a>
+            <button id="feedback-approve" class="primary" type="button" data-feedback-text="approve" disabled>Approuver le déploiement</button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <button id="feedback-disconnect" class="text-button" type="button" data-feedback-text="disconnect">Déconnecter</button>
+  </div>
 </dialog>
 <dialog id="backup-review" aria-labelledby="backup-review-title"><h2 id="backup-review-title" data-t="backupReview">Importer cette sauvegarde ?</h2><p id="backup-review-text" class="hint"></p><div class="help-actions"><button id="cancel-restore" class="secondary command"><svg class="command-icon" aria-hidden="true" focusable="false"><use href="#icon-close"/></svg><span class="command-label" data-t="cancel">Annuler</span></button><button id="confirm-restore" class="primary command"><svg class="command-icon" aria-hidden="true" focusable="false"><use href="#icon-upload"/></svg><span class="command-label" data-t="restoreBackup">Importer</span></button></div></dialog>
 <dialog id="walkthrough" class="tour-panel" aria-labelledby="tour-title" aria-describedby="tour-body">

@@ -393,3 +393,22 @@ html:has(#walkthrough[open]) { scroll-padding-bottom: var(--tour-clearance, 0px)
   .workspace-app-bar .header-actions { justify-content: flex-start; }
   .app-header .update-banner { gap: 3px 8px; font-size: 11px; }
 }
+
+#app-feedback { width: min(96vw, 36rem); overflow: auto; }
+.feedback-header, .feedback-toolbar { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.feedback-header { justify-content: space-between; }
+.feedback-header h2, #feedback-notice:empty { margin: 0; }
+.feedback-form { display: grid; gap: .65rem; margin-block: .65rem; }
+.feedback-form > button { justify-self: start; }
+.feedback-form label { display: grid; gap: .25rem; }
+.feedback-form input, .feedback-form textarea, .feedback-form select, #feedback-reports { width: 100%; }
+.feedback-form textarea { font: inherit; padding: .5rem; resize: vertical; }
+.feedback-form p, .feedback-release p { margin: 0; }
+.feedback-track { border-block: 1px solid #d5cdec; margin-block: .8rem; padding-block: .75rem; }
+.feedback-toolbar select { flex: 1 1 12rem; min-width: 0; }
+#feedback-state { font-weight: 650; margin-block: .6rem .25rem; }
+#feedback-messages { padding-inline-start: 1.15rem; overflow-wrap: anywhere; }
+#feedback-messages p { white-space: pre-wrap; margin-block: .15rem .65rem; }
+.feedback-release { margin-block-start: .75rem; }
+.preview-banner { background: #e9e1fa; color: #38225e; padding: .55rem 1rem; margin: 0; font-weight: 600; }
+@media print { .preview-banner { display: none; } }

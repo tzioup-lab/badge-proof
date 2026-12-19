@@ -55,6 +55,8 @@ The original Mac/Windows launchers remain available for running a disk-backed lo
 4. Open **Crop and check** to drag and zoom artwork. Use **Fill background to cut edge** to cover exposed paper, then choose a colour or sample the artwork. **Save framing** stores the crop and colour for new copies at this size. **Apply to copies** updates copies already placed.
 5. Inspect the safe-area overlay and effective resolution. Print or export the clean PDF; a separate guided proof includes the internal zones.
 
+Above the sheet, **Clear this circle** sits with **Copy** and **Paste**. **Clear sheet**, beside **Undo** and **Redo**, empties every page for the current badge size. Undo can restore either change.
+
 Expand the gallery to browse more thumbnails. Search, filters and quantities are shared with the library panel. Saved framing appears in thumbnails and the library keeps original image and PDF bytes.
 
 ## Print at the correct size

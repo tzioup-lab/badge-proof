@@ -1,6 +1,19 @@
 # Verification baseline
 
-Last reconciled 2026-12-10 (Europe/Paris). [Current status and next steps](STATUS.md) distinguishes shipped work from manual acceptance. The earlier local-tool evidence below remains relevant to its shared composer.
+Last reconciled 2026-12-19 (Europe/Paris). [Current status and next steps](STATUS.md) records the active release and open checks.
+
+## Workspace and library releases
+
+| Version | Application commit | Verified public build | Evidence |
+| --- | --- | --- | --- |
+| v0.5.1, 19 December 2026 | `2c55b807` | `0.5.1-cfc25188e553` | [PR #26](https://github.com/tzioup-lab/badge-proof/pull/26) · [Main checks](https://github.com/tzioup-lab/badge-proof/actions/runs/50413809289) · [Pages](https://github.com/tzioup-lab/badge-proof/actions/runs/50414027041) |
+| v0.5.0, 13 December 2026 | `8f10c8f` | `0.5.0-cf65972e290b` | [PR #25](https://github.com/tzioup-lab/badge-proof/pull/25) · [Main checks](https://github.com/tzioup-lab/badge-proof/actions/runs/49137585358) · [Pages](https://github.com/tzioup-lab/badge-proof/actions/runs/49137793104) |
+
+- Chromium, Firefox and WebKit passed on both merged releases. Production HTML and service workers reported the build IDs above.
+- `tests/workspace.cjs` verifies controls while scrolling, a 60-design gallery, preserved filters and selection, and French and English Settings. The v0.5.1 additions verify icon labels, placement of the two clear commands, and no clipped commands at 320 px in either language.
+- `tests/board-edits.cjs` exercises single-slot and all-page clearing, undo and redo, full placement copy and paste, and adding or replacing a board from quantities. The browser suite tests artwork colour sampling and the bilingual walkthrough.
+- `tests/browser-upgrade.cjs` starts with the published v0.4.0 build. Its offline reload after upgrading retains original bytes, saved framing, fill colours, queued quantities and the prepared board.
+- Folder checks add ten external designs without changing the board and verify a restorable automatic backup. Chromium uses a simulated native picker and permissions with a real persisted browser filesystem handle. [Test log](https://github.com/tzioup-lab/badge-proof/actions/runs/50413809289/job/155546600523)
 
 ## Background fill v0.4.0 (10 December 2026)
 
@@ -48,7 +61,7 @@ The regression reproduced two-page overflow with a Letter override; A4 with zero
 - `tests/saved-framing.cjs`: per-size disk persistence, new-copy and batch reuse, thumbnail framing, invalid-value rejection and original byte preservation.
 - `tests/print-settings.cjs`: bilingual print reminder, cancellation, mobile layout, reproduced Letter overflow and correct one-/two-page A4 output.
 - `tests/storage-recovery.cjs`: closed-handle reconnection, exact original/framing retention, deleted-library detection, explicit recovery and incomplete-backup rejection.
-- `npm test`: starts its own temporary server/library and runs the archive, storage-recovery, saved-framing, print-settings and browser-app checks.
+- `npm test` starts a temporary server and library for the archive, folder storage, storage recovery, saved framing, print settings and browser-app checks.
 
 Earlier broad integration checks were performed in the development workspace. Their private artwork and machine-specific scripts are not included in this repository.
 
@@ -58,6 +71,7 @@ Historical [issue #2](https://github.com/tzioup-lab/badge-proof/issues/2) is clo
 
 - Safari Add to Dock on macOS Sonoma 14+ and Chrome/Edge installation on Windows, including offline reopening and backup import.
 - A subsequent deployed version: defer then accept its update on each OS; verify retained originals, framing and settings.
+- In desktop Windows Chrome or Edge, sample a colour from artwork and try the native screen picker. Verify the originals and backup folder permission and reconnect prompts in the installed app.
 - Physical printing: measure the 50 mm bar and relevant circles, check page count, cut and press a badge.
 - Inspect lettering, contrast and important detail placement for each design; numerical resolution does not prove visual suitability.
 
@@ -109,6 +123,6 @@ Verified 2026-11-23 (Europe/Paris):
 - [Final main Checks](https://github.com/tzioup-lab/badge-proof/actions/runs/45081671547): Chromium, Firefox and WebKit passed for application commit `1e0da5e`, including the deterministic dismissal/focus regression. [Pages publication](https://github.com/tzioup-lab/badge-proof/actions/runs/45081799177) succeeded for that commit.
 - Live HTTPS: the v0.3.0 header, six-step walkthrough and independent written FAQs worked offline after a fresh document reload. A synthetic saved design remained available; the clean PDF measured 210 × 297 mm; no page errors or artwork POST requests occurred.
 - An existing v0.2.0 verification tab found the update through Help, then loaded v0.3.0 through the normal reload prompt. This is browser-update evidence, not Safari Dock/Windows installation sign-off.
-- The optional local UI was updated without modifying its library files. No real artwork, backups or machine-specific test outputs were published. [Issue #5](https://github.com/tzioup-lab/badge-proof/issues/5) contains the delivery record and is closed. [Issue #2](https://github.com/tzioup-lab/badge-proof/issues/2) remains the only open acceptance issue.
+- The optional local UI was updated without modifying its library files. The delivery record is in [issue #5](https://github.com/tzioup-lab/badge-proof/issues/5). At the time, manual installation and print acceptance were tracked in [issue #2](https://github.com/tzioup-lab/badge-proof/issues/2).
 
-Current decisions, uncommitted roadmap candidates and the next session's starting point are in [Status and next steps](STATUS.md). There is no pending product decision or implementation handoff blocking use of this release.
+See the [current release and open work](STATUS.md).

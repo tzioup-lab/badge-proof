@@ -5,7 +5,7 @@
 - Put circle removal beside Copy and Paste, and whole-sheet clearing beside Undo and Redo.
 - Add labelled command icons throughout the composer and update the Help entry for clearing a circle or sheet.
 
-## 0.5.0 - 2026-12-12
+## 0.5.0 - 2026-12-13
 
 - Keep sheet navigation, PDF, print, and guidance controls within reach while scrolling. Expand the gallery to browse more designs.
 - Undo and redo sheet edits. Copy an exact placement, duplicate into the next vacant slot, or clear a single slot.

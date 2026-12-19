@@ -16,7 +16,7 @@ files = ["index.html", "composer.css", "composer.js", "library-store.js", "backu
          "app-shell.js", "feedback.js", "guidance.js", "colour-sampler.js", "presets.js", "quality.js", "manifest.webmanifest"]
 files += [str(path.relative_to(root)) for folder in ["vendor", "icons"] for path in sorted((root / folder).glob("*")) if path.is_file()]
 version = json.loads((root / "package.json").read_text())["version"]
-relay = os.environ.get("FEEDBACK_RELAY_URL", "").rstrip("/")
+relay = os.environ.get("FEEDBACK_RELAY_URL", "https://badge-proof-feedback.leo-90e.workers.dev").rstrip("/")
 if relay:
     url = urlsplit(relay)
     if not re.fullmatch(r"https://[a-z0-9.-]+", relay) or not url.hostname:

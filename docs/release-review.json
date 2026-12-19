@@ -1,5 +1,5 @@
 {
-  "build": "0.6.0-94698dba62b2",
+  "build": "0.6.0-2211c4805910",
   "tour": {
     "status": "reviewed-no-change",
     "notes": "The feedback control is independent of the sheet and library walkthrough in French and English."
